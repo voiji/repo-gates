@@ -1,0 +1,533 @@
+[
+	{
+		"payload": ".oxlintrc.json",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "LANES.md",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "ci/gates.yml",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "docs/PARKED.md",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "docs/PROCESS.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "docs/board.jsonl",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "docs/oracles/README.md",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "hooks/block-owed-verification.sh",
+		"layer": "ai",
+		"gate": true,
+		"prove": {
+			"plant": "a tracked docs/*.md line that begins **VERIFY-OWED, then a PreToolUse payload for `git push`",
+			"expectRed": "BLOCKED: this repo carries an unresolved VERIFY-OWED marker."
+		}
+	},
+	{
+		"payload": "hooks/lefthook-chain.sh",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "memory/MEMORY.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "scripts/app-identity.d.mts",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/app-identity.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/board-baseline.json",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "scripts/board-sync.mjs",
+		"layer": "board",
+		"gate": true,
+		"prove": {
+			"plant": "on the main branch, a bd issue labelled board (with its four board.* cells) created after the last `node scripts/board-sync.mjs --write` (test/board.test.js)",
+			"expectRed": "is STALE against bd"
+		}
+	},
+	{
+		"payload": "scripts/breakpoint-baseline.json",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/check-baseline-commits.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "seed a ratchet baseline on a branch (node scripts/check-breakpoints.mjs --write --raise-baseline, commit), then `git merge --squash` that branch into main: the stamped commit still exists and is an ancestor of nothing (test/tempdirs.test.js, the squash-merge inversion)",
+			"expectRed": "EXISTS but is NOT REACHABLE from HEAD"
+		}
+	},
+	{
+		"payload": "scripts/check-breakpoints.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "after seeding the baseline on a tree that writes `(min-width: 640px)` once (app.css), add a tracked narrow.js containing matchMedia('(min-width: 640px)')",
+			"expectRed": "RATCHET BROKEN  min-width: 640px  1 allowed, 2 found"
+		}
+	},
+	{
+		"payload": "scripts/check-ci-skips.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "a gate row whose script (scripts/check-browser.mjs) has an `import … from '@playwright/test'` statement, not named in CI_SKIP_NAMES",
+			"expectRed": "a gate that launches a browser is NOT in CI_SKIP_NAMES"
+		}
+	},
+	{
+		"payload": "scripts/check-e2e-freshness.mjs",
+		"layer": "lanes-e2e",
+		"gate": true,
+		"prove": {
+			"plant": "a stamp (.git/e2e-ok) naming HEAD, then a committed change to a watched path (src/app.js) (test/freshness.test.js, the e2e-freshness inversion; removed by resetting to the stamped commit)",
+			"expectRed": "e2e freshness: STALE — the browser has not seen this tree."
+		}
+	},
+	{
+		"payload": "scripts/check-gates.sh",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "HEAD moves after the gates stamp it (commit a new file after scripts/gates.sh passes)",
+			"expectRed": "does not name HEAD"
+		}
+	},
+	{
+		"payload": "scripts/check-hook-receipts.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "a commit made with `git commit --no-verify` after the cutoff (test/receipts.test.js, in a scratch repo whose commit-msg hook runs scripts/hook-receipt.sh)",
+			"expectRed": "no Hook-Receipt trailer"
+		}
+	},
+	{
+		"payload": "scripts/check-lane-pending.mjs",
+		"layer": "board",
+		"gate": true,
+		"prove": {
+			"plant": "a tracked docs/lanes/ report with a line `runtime: PENDING` outside a code fence (test/review.test.js; green once the number is written and the marker is only quoted inside a fence)",
+			"expectRed": "unfilled-claim marker PENDING"
+		}
+	},
+	{
+		"payload": "scripts/check-mirrors.mjs",
+		"layer": "core",
+		"gate": true,
+		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+	},
+	{
+		"payload": "scripts/check-parked-items.mjs",
+		"layer": "board",
+		"gate": true,
+		"prove": {
+			"plant": "a board row whose board.condition is emptied in bd (bd update --metadata '{\"board.condition\":\"\"}'), synced into docs/board.jsonl and committed (test/board.test.js)",
+			"expectRed": "gained a row with NO CONDITION"
+		}
+	},
+	{
+		"payload": "scripts/check-red-arms.mjs",
+		"layer": "lanes-e2e",
+		"gate": true,
+		"prove": {
+			"plant": "in a scratch install with Playwright, two tracked tests/e2e specs, a docs/oracles entry covering one and an empty allowlist, the other spec has no record; recording the other spec's arm with scripts/record-red-arm.mjs (test/redarms.test.js) then turns the gate green",
+			"expectRed": "e2e spec(s) have neither a registry entry nor an allowlist line"
+		}
+	},
+	{
+		"payload": "scripts/check-review-undone.mjs",
+		"layer": "board",
+		"gate": true,
+		"prove": {
+			"plant": "a docs/reviews/ report whose bullet under `## Left undone` ends in no `-> board:` / `-> fixed:` / `-> dismissed:` disposition, merged into main (test/review.test.js; green once the phrase it then claims is in exactly one board row, and the same report on an incoming branch is refused by the real pre-merge-commit hook)",
+			"expectRed": "UNDISPOSED undone item"
+		}
+	},
+	{
+		"payload": "scripts/check-temp-dirs.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "a tracked tests/leak.test.ts that calls mkdtempSync(join(tmpdir(), ...)) itself, with an rmSync in a branch that never runs (test/tempdirs.test.js, the temp-dirs inversion)",
+			"expectRed": "direct temp-directory call(s) in 1 file(s)."
+		}
+	},
+	{
+		"payload": "scripts/check-test-clones.mjs",
+		"layer": "core",
+		"gate": true,
+		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+	},
+	{
+		"payload": "scripts/check-type-laundering.mjs",
+		"layer": "core",
+		"gate": true,
+		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+	},
+	{
+		"payload": "scripts/e2e-baseline.json",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/e2e-environment.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/e2e-full.sh",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/e2e-integrity.sh",
+		"layer": "lanes-e2e",
+		"gate": true,
+		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+	},
+	{
+		"payload": "scripts/e2e-lease.sh",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/gates.sh",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "in the installed scripts/gates.sh, set CI_SKIP_NAMES=(no-such-gate) and CI_SKIP_WHY=(\"a reason\")",
+			"expectRed": "CI_SKIP_NAMES lists 'no-such-gate', which is not a gate"
+		}
+	},
+	{
+		"payload": "scripts/git-guard.sh",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/hook-receipt-exceptions.json",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/hook-receipt.sh",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/hooks/lane-first-guard.mjs",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lane.sh",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/board.mjs",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/browser-reach.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/gate-names.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/git-env.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/git-env.sh",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/git-reachable.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/hook-receipts-selfcheck.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/md-fence.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/parked-evaluate.mjs",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/parked-selfcheck.mjs",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/ratchet.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/repo-root.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/lib/spec-set.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+
+	{
+		"payload": "scripts/lib/ts-decls.mjs",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/record-red-arm.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/red-arm-allowlist.json",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/red-arm-record.mjs",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "scripts/review-undone-baseline.json",
+		"layer": "board",
+		"gate": false
+	},
+	{
+		"payload": "scripts/test-clone-allowlist.json",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "scripts/type-laundering-allowlist.json",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "skills/earn-the-green/SKILL.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "skills/latent-affordances/SKILL.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "skills/one-fact-one-place/SKILL.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "skills/park-with-a-condition/SKILL.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
+		"payload": "tests/drift-referents.test.ts",
+		"layer": "core",
+		"gate": true,
+		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+	},
+	{
+		"payload": "tests/drift-referents.vitest.config.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tests/e2e/lease-check.ts",
+		"layer": "lanes-e2e",
+		"gate": false
+	},
+	{
+		"payload": "tests/e2e/temp-dir.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tests/helpers/temp-dir.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/README.md",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/effect/index.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/effect/rules/no-service-constructor-imports.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/index.ts",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "src/planted.ts containing `export const laundered = {} as unknown as number;`, committed, in a repo where oxlint and @oxlint/plugins resolve; the gate set then fails at 'slop-check' and the log line names src/planted.ts",
+			"expectRed": "anti-slop(no-chained-type-assertions)"
+		}
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-chained-type-assertions.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-conditional-empty-object-spread.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-known-value-widening.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-module-mocking.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-object-parameters.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-reflect-apply.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-reflect-get.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-runtime-typeof.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-shape-in-symbol-names.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-unknown-parameters.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-unknown-returns.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-unknown-type-aliases.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-unsafe-dictionary-type.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/no-widen-then-assert.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/rules/require-safety-comment-for-type-assertion.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/shared/dictionary-types.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/shared/function-parameters.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/shared/lexical-type-parameters.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/shared/reflect-method.ts",
+		"layer": "core",
+		"gate": false
+	},
+	{
+		"payload": "tools/oxlint/anti-slop/shared/type-alias-resolution.ts",
+		"layer": "core",
+		"gate": false
+	}
+]
