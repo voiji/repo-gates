@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync,
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 import { test } from 'node:test';
 import { borrow } from './lib/borrow.js';
 import * as plan from '../lib/plan.js';
@@ -82,7 +83,9 @@ function lend(dir, tools) {
 }
 const gatesOf = (dir) => {
 	const r = run('bash', ['scripts/gates.sh'], dir);
-	return { ok: r.status === 0, out: `${r.stdout}${r.stderr}` };
+	// Prettier colors its `[warn]` lines where it detects CI (GITHUB_ACTIONS), and the gate log keeps the codes.
+	// Read the text a person sees.
+	return { ok: r.status === 0, out: stripVTControlCharacters(`${r.stdout}${r.stderr}`) };
 };
 const commitAll = (dir, msg) => {
 	quietGit(dir, 'add', '-A');
