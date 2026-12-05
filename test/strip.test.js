@@ -9,7 +9,14 @@ import './lib/home.js';
 // What it does not catch: an id followed by `-` (a prefix such as `rg-xyz-bd-` passes), an id in upper case, a path under
 // `/home/` that starts with a capital, an address without a dot (`a@localhost`), a home-relative path (`~/`) or a Windows path,
 // an id in a file name (only file text is scanned), a tracker with another shape, an untracked file, and anything under
-// `docs/` or `.beads/`. It guards the shape of an id and three kinds of local path. It does not guard private names.
+// `docs/` or `.beads/`. It guards the shape of an id and three kinds of local path.
+//
+// Private names (other projects, an employer, directory names of a machine) are never written in the repository, so no list of
+// them lives here. When a terms file is present, a second test guards them: the file `REPO_GATES_STRIP_TERMS` names, or else
+// `.strip-terms` at the repository root (one term per line, blank lines and lines that start with `#` ignored; the file is
+// ignored by git and must never be committed). A term is a case-insensitive substring of a tracked file's text or path, and the
+// report names the file, the line and the position of the term in the list, never the term. It does not catch a name split
+// across lines, a name in another spelling, and any name at all when no terms file is present (the test is then skipped).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -56,6 +63,32 @@ function problems(text, ids) {
 	return found;
 }
 
+/** The terms from a terms file's text: one per line, blank lines and `#` lines ignored. */
+function parseTerms(text) {
+	return text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+}
+
+/** The terms file to read: the one REPO_GATES_STRIP_TERMS names, else `.strip-terms` at the root when it exists, else null. */
+function termsFile(root = ROOT, env = process.env) {
+	if (env.REPO_GATES_STRIP_TERMS) return env.REPO_GATES_STRIP_TERMS;
+	const local = join(root, '.strip-terms');
+	return existsSync(local) ? local : null;
+}
+
+/** Where a file's path or text names a term, as `path: term N` and `line: term N`. The term itself is never in the report. */
+function termProblems(file, text, terms) {
+	if (EXEMPT.test(file)) return [];
+	const found = [];
+	const at = (s) => terms.flatMap((t, i) => (s.toLowerCase().includes(t.toLowerCase()) ? [`term ${i + 1}`] : []));
+	const inPath = at(file);
+	if (inPath.length) found.push(`${file}: path names ${inPath.join(', ')}`);
+	text.split('\n').forEach((line, i) => {
+		const hit = at(line);
+		if (hit.length) found.push(`${file}:${i + 1}: ${hit.join(', ')}`);
+	});
+	return found;
+}
+
 function trackedText(t) {
 	let names;
 	try {
@@ -71,6 +104,7 @@ function trackedText(t) {
 		if (text.includes('\0')) continue;
 		files.push([f, text]);
 	}
+	files.names = names;
 	return files;
 }
 
@@ -98,4 +132,38 @@ test('the check stays quiet on what is not an id or a path: a temp-directory pre
 	for (const ok of ['mkdtempSync(join(tmpdir(), \'rg-ai-bd-\'))', 'rg-test-<pid>-*', 'pnpm@10.0.0', 'lefthook@2.1.12', 'a word that ends in home', 'import \'./lib/home.js\'', 'the organisation-chart', 'docs/reviews/ in the host']) {
 		assert.deepEqual(problems(`${ok}\n`, new Set()), [], ok);
 	}
+});
+
+const TERMS_SKIP = 'no terms file: set REPO_GATES_STRIP_TERMS to a file of private names (one per line), or keep one at .strip-terms in the repository root';
+
+test('no tracked file or path names a private term from the terms file', { skip: termsFile() ? false : TERMS_SKIP }, (t) => {
+	const files = trackedText(t);
+	if (!Array.isArray(files)) return;
+	assert.ok(!files.names.includes('.strip-terms'), 'a tracked .strip-terms is itself the leak: remove it from git, it is ignored on purpose');
+	const terms = parseTerms(readFileSync(termsFile(), 'utf8'));
+	const hits = files.names.flatMap((f) => {
+		const text = files.find(([n]) => n === f)?.[1] ?? '';
+		return termProblems(f, text, terms);
+	});
+	console.log(`strip: ${files.names.length} tracked paths and ${files.length} files checked against ${terms.length} terms`);
+	assert.deepEqual(hits, [], `a private term is in a tracked file (the terms file lists them by position):\n${hits.join('\n')}`);
+});
+
+test('no terms file is tracked: a committed terms file is itself the leak', (t) => {
+	const files = trackedText(t);
+	if (!Array.isArray(files)) return;
+	assert.ok(!files.names.includes('.strip-terms'), 'a tracked .strip-terms is itself the leak: remove it from git, it is ignored on purpose');
+});
+
+test('the terms matcher: text, path, case, comments, exempt paths, and a report that never prints the term', () => {
+	const terms = parseTerms('# private names\n\nzorblax\n  \n# another\nQuuxel\n');
+	assert.deepEqual(terms, ['zorblax', 'Quuxel'], 'comment and blank lines are ignored');
+	assert.deepEqual(termProblems('lib/a.js', 'one\nuse zorblax here\n', terms), ['lib/a.js:2: term 1'], 'a hit in text');
+	assert.deepEqual(termProblems('lib/quuxel-helper.js', 'clean\n', terms), ['lib/quuxel-helper.js: path names term 2'], 'a hit in a path');
+	assert.deepEqual(termProblems('lib/a.js', 'ZORBLAX and quUXEL\n', terms), ['lib/a.js:1: term 1, term 2'], 'case-insensitive');
+	assert.deepEqual(termProblems('docs/zorblax/n.md', 'zorblax\n', terms), [], 'an exempt path is not flagged');
+	assert.deepEqual(termProblems('.beads/x.jsonl', 'zorblax\n', terms), [], 'an exempt path is not flagged');
+	const report = termProblems('lib/a.js', 'zorblax\n', terms).join('\n');
+	assert.match(report, /term 1/);
+	assert.doesNotMatch(report, /zorblax/i, 'the report names the position, not the term');
 });

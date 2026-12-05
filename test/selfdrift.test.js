@@ -110,3 +110,8 @@ test('the lanes-e2e payload (spec-set.mjs and the rest) names only what exists i
 	assert.ok(existsSync(join(dir, 'scripts/lib/spec-set.mjs')), 'the host carries the helper the guard must read');
 	assert.equal(r.failed, 0, r.detail.slice(0, 6000));
 });
+
+test('the self drift-referents fact has one copy: no root .drift-referents.json is tracked', () => {
+	const tracked = git(ROOT, 'ls-files', '--cached', '--', '.drift-referents.json').split('\n').filter(Boolean);
+	assert.deepEqual(tracked, [], 'a root .drift-referents.json would be a second copy that can disagree: edit test/lib/self-drift-referents.json, the one place for this fact');
+});

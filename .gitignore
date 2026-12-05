@@ -6,3 +6,6 @@ node_modules/
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Terms the public repository must not name (private names); the local strip test reads it. Never committed.
+.strip-terms
