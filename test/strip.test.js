@@ -16,7 +16,9 @@ import './lib/home.js';
 // `.strip-terms` at the repository root (one term per line, blank lines and lines that start with `#` ignored; the file is
 // ignored by git and must never be committed). A term is a case-insensitive substring of a tracked file's text or path, and the
 // report names the file, the line and the position of the term in the list, never the term. No path is exempt, docs/ included. It does not catch a name split
-// across lines, a name in another spelling, and any name at all when no terms file is present (the test is then skipped).
+// across lines, a name in another spelling, a name in the text of a file that holds a NUL byte (binary, UTF-16) or that is
+// not UTF-8 (only its path is checked), git history, commit messages, untracked files, and any name at all when no terms file
+// is present (the test is then skipped). A terms file with no term fails, because it guards nothing.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -75,20 +77,26 @@ function termsFile(root = ROOT, env = process.env) {
 	return existsSync(local) ? local : null;
 }
 
+/** The path with each term replaced by `[term N]`, so a report about a path never prints the term the path holds. */
+function maskTerms(path, terms) {
+	return terms.reduce((p, term, i) => p.replace(new RegExp(escapeRe(term), 'gi'), `[term ${i + 1}]`), path);
+}
+
 /** Where a file's path or text names a term, as `path: term N` and `line: term N`. The term itself is never in the report. */
 function termProblems(file, text, terms) {
 	const found = [];
 	const at = (s) => terms.flatMap((t, i) => (s.toLowerCase().includes(t.toLowerCase()) ? [`term ${i + 1}`] : []));
 	const inPath = at(file);
-	if (inPath.length) found.push(`${file}: path names ${inPath.join(', ')}`);
+	if (inPath.length) found.push(`${maskTerms(file, terms)}: path names ${inPath.join(', ')}`);
 	text.split('\n').forEach((line, i) => {
 		const hit = at(line);
-		if (hit.length) found.push(`${file}:${i + 1}: ${hit.join(', ')}`);
+		if (hit.length) found.push(`${maskTerms(file, terms)}:${i + 1}: ${hit.join(', ')}`);
 	});
 	return found;
 }
 
-function trackedText(t) {
+/** Tracked text files as [path, text], with `.names` holding every tracked path. `exempt: false` keeps docs/ and .beads/. */
+function trackedText(t, { exempt = true } = {}) {
 	let names;
 	try {
 		names = execFileSync('git', ['ls-files', '-z'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean);
@@ -97,7 +105,7 @@ function trackedText(t) {
 	}
 	const files = [];
 	for (const f of names) {
-		if (EXEMPT.test(f)) continue;
+		if (exempt && EXEMPT.test(f)) continue;
 		let text;
 		try { text = readFileSync(join(ROOT, f), 'utf8'); } catch { continue; }
 		if (text.includes('\0')) continue;
@@ -136,14 +144,13 @@ test('the check stays quiet on what is not an id or a path: a temp-directory pre
 const TERMS_SKIP = 'no terms file: set REPO_GATES_STRIP_TERMS to a file of private names (one per line), or keep one at .strip-terms in the repository root';
 
 test('no tracked file or path names a private term from the terms file', { skip: termsFile() ? false : TERMS_SKIP }, (t) => {
-	const files = trackedText(t);
+	// Unlike the id check, no path is exempt: whatever is tracked here is public.
+	const files = trackedText(t, { exempt: false });
 	if (!Array.isArray(files)) return;
-	assert.ok(!files.names.includes('.strip-terms'), 'a tracked .strip-terms is itself the leak: remove it from git, it is ignored on purpose');
 	const terms = parseTerms(readFileSync(termsFile(), 'utf8'));
-	const hits = files.names.flatMap((f) => {
-		const text = files.find(([n]) => n === f)?.[1] ?? '';
-		return termProblems(f, text, terms);
-	});
+	assert.ok(terms.length > 0, 'the terms file lists no term (empty, or only comments): a check against 0 terms guards nothing');
+	const text = new Map(files);
+	const hits = files.names.flatMap((f) => termProblems(f, text.get(f) ?? '', terms));
 	console.log(`strip: ${files.names.length} tracked paths and ${files.length} files checked against ${terms.length} terms`);
 	assert.deepEqual(hits, [], `a private term is in a tracked file (the terms file lists them by position):\n${hits.join('\n')}`);
 });
@@ -158,11 +165,12 @@ test('the terms matcher: text, path, case, comments, no exempt path, and a repor
 	const terms = parseTerms('# private names\n\nzorblax\n  \n# another\nQuuxel\n');
 	assert.deepEqual(terms, ['zorblax', 'Quuxel'], 'comment and blank lines are ignored');
 	assert.deepEqual(termProblems('lib/a.js', 'one\nuse zorblax here\n', terms), ['lib/a.js:2: term 1'], 'a hit in text');
-	assert.deepEqual(termProblems('lib/quuxel-helper.js', 'clean\n', terms), ['lib/quuxel-helper.js: path names term 2'], 'a hit in a path');
+	assert.deepEqual(termProblems('lib/quuxel-helper.js', 'clean\n', terms), ['lib/[term 2]-helper.js: path names term 2'], 'a hit in a path, the term masked');
 	assert.deepEqual(termProblems('lib/a.js', 'ZORBLAX and quUXEL\n', terms), ['lib/a.js:1: term 1, term 2'], 'case-insensitive');
 	// Unlike ids, no path is exempt: whatever is tracked here is public, a docs/ folder included.
 	assert.deepEqual(termProblems('docs/n.md', 'zorblax\n', terms), ['docs/n.md:1: term 1'], 'docs/ is checked too');
 	const report = termProblems('lib/a.js', 'zorblax\n', terms).join('\n');
 	assert.match(report, /term 1/);
 	assert.doesNotMatch(report, /zorblax/i, 'the report names the position, not the term');
+	assert.doesNotMatch(termProblems('docs/ZORBLAX/zorblax.md', 'zorblax\n', terms).join('\n'), /zorblax/i, 'a path that holds the term is masked in path hits and text hits');
 });
