@@ -15,7 +15,7 @@ import './lib/home.js';
 // them lives here. When a terms file is present, a second test guards them: the file `REPO_GATES_STRIP_TERMS` names, or else
 // `.strip-terms` at the repository root (one term per line, blank lines and lines that start with `#` ignored; the file is
 // ignored by git and must never be committed). A term is a case-insensitive substring of a tracked file's text or path, and the
-// report names the file, the line and the position of the term in the list, never the term. It does not catch a name split
+// report names the file, the line and the position of the term in the list, never the term. No path is exempt, docs/ included. It does not catch a name split
 // across lines, a name in another spelling, and any name at all when no terms file is present (the test is then skipped).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -77,7 +77,6 @@ function termsFile(root = ROOT, env = process.env) {
 
 /** Where a file's path or text names a term, as `path: term N` and `line: term N`. The term itself is never in the report. */
 function termProblems(file, text, terms) {
-	if (EXEMPT.test(file)) return [];
 	const found = [];
 	const at = (s) => terms.flatMap((t, i) => (s.toLowerCase().includes(t.toLowerCase()) ? [`term ${i + 1}`] : []));
 	const inPath = at(file);
@@ -155,14 +154,14 @@ test('no terms file is tracked: a committed terms file is itself the leak', (t) 
 	assert.ok(!files.names.includes('.strip-terms'), 'a tracked .strip-terms is itself the leak: remove it from git, it is ignored on purpose');
 });
 
-test('the terms matcher: text, path, case, comments, exempt paths, and a report that never prints the term', () => {
+test('the terms matcher: text, path, case, comments, no exempt path, and a report that never prints the term', () => {
 	const terms = parseTerms('# private names\n\nzorblax\n  \n# another\nQuuxel\n');
 	assert.deepEqual(terms, ['zorblax', 'Quuxel'], 'comment and blank lines are ignored');
 	assert.deepEqual(termProblems('lib/a.js', 'one\nuse zorblax here\n', terms), ['lib/a.js:2: term 1'], 'a hit in text');
 	assert.deepEqual(termProblems('lib/quuxel-helper.js', 'clean\n', terms), ['lib/quuxel-helper.js: path names term 2'], 'a hit in a path');
 	assert.deepEqual(termProblems('lib/a.js', 'ZORBLAX and quUXEL\n', terms), ['lib/a.js:1: term 1, term 2'], 'case-insensitive');
-	assert.deepEqual(termProblems('docs/zorblax/n.md', 'zorblax\n', terms), [], 'an exempt path is not flagged');
-	assert.deepEqual(termProblems('.beads/x.jsonl', 'zorblax\n', terms), [], 'an exempt path is not flagged');
+	// Unlike ids, no path is exempt: whatever is tracked here is public, a docs/ folder included.
+	assert.deepEqual(termProblems('docs/n.md', 'zorblax\n', terms), ['docs/n.md:1: term 1'], 'docs/ is checked too');
 	const report = termProblems('lib/a.js', 'zorblax\n', terms).join('\n');
 	assert.match(report, /term 1/);
 	assert.doesNotMatch(report, /zorblax/i, 'the report names the position, not the term');
