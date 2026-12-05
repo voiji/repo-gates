@@ -12,7 +12,7 @@ Run the command from the root of a git repository that has a `package.json`:
 npx repo-gates init           # or: bunx repo-gates init
 ```
 
-That works once `repo-gates` is on npm. Until then, run it from the git repository. Pick one of these two ways.
+The npm package holds the latest release. To run the latest commit instead, run it from the git repository. Pick one of these two ways.
 
 Fetch it with npm:
 
