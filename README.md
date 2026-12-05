@@ -63,7 +63,7 @@ If a layer is already on disk, a re-run keeps it without its flag and prints `<l
 `init` reads your lockfile to choose a package manager: bun, pnpm, yarn or npm. The `/setup-gates` skill refuses a repository that is not TypeScript on one of these four.
 
 - On bun, the skill ran end to end on a real host twice.
-- On npm and pnpm, the skill ran once, end to end, on a real host for each: npm 11.19.1 and pnpm 12.12.0. Each run needed host edits that the skill did not name. The installer fixed most of the causes afterwards, and no later run on a real host tested the fixes. Two causes are still open: wording defects in the tailor step of the skill (the fourth step), and `npx` resolving a different package on npm hosts. Treat a surprise there as a finding.
+- On npm and pnpm, the skill ran once, end to end, on a real host for each: npm 11.19.1 and pnpm 12.12.0. Each run needed host edits that the skill did not name. Most of the causes were fixed afterwards, and no later run on a real host tested the fixes. Two causes are still open: wording defects in the tailor step of the skill (the fourth step), and `npx` resolving a different package on npm hosts. Treat a surprise there as a finding.
 - On yarn, the skill never ran on a real host. Its yarn rows come from the table of the installer itself.
 - The measurements for the package managers are hand measurements. The comments of the installer and the preflight notes of the skill record them. They are not test results. The lefthook postinstall script runs on npm 10 and 11, yarn 1.22.22 and bun 1.4.4. On pnpm 11.29.0 and 12.12.0, the script is a blocked build script, and the install exits 1. On pnpm 10.34.9, the install only prints a warning.
 - The tests build hosts for each package manager as files and read what the installer prints. They do not run pnpm, yarn or bun.
@@ -148,7 +148,7 @@ These are the open problems that a user can meet.
 
 ## The one rule for host files
 
-repo-gates edits a file that the host owns only to add an entry that it owns. The edit is a textual insertion that keeps every other byte. It happens only where the edited file reads back with the entry in it: strict JSON, no `extends`, and a layout that the insertion can follow. Anywhere else, repo-gates writes nothing and prints a note with the exact entry for you to add by hand. A file or an entry that the host already owns is always a note, `--force` included.
+repo-gates edits a host-owned file only to add its own entry, such as a hook, the `gates` script or an ignore entry for its files. The edit is a textual insertion that keeps every other byte. It happens only where the edited file reads back with the entry in it: strict JSON, no `extends`, and a layout that the insertion can follow. Anywhere else, repo-gates writes nothing and prints a note with the exact entry for you to add by hand. A file or an entry that the host already owns is always a note, `--force` included.
 
 ### What the report prints for host files
 
@@ -247,7 +247,7 @@ In the last case, `init` leaves the work to the main checkout. To install the re
 
 Without `bd` on the PATH, the shims of bd run nothing. A push with no gate stamp then goes through. The own hooks of repo-gates and `scripts/gates.sh` warn on stderr and suggest that you install bd. They do not block. CI remains the backstop. The hook-receipts gate is also a backstop on an install that has it.
 
-Hooks in `.git/hooks` are not tracked or shared. Each clone needs `bd hooks install` and `init` run in it.
+The shims of bd in `.git/hooks` are not tracked or shared. Each clone needs `bd hooks install` and `init` run in it.
 
 ### Hook receipts
 
@@ -267,7 +267,7 @@ The e2e freshness set belongs to the lanes-e2e layer (`--with-lanes` with Playwr
 
 The gate also holds a failure-count ratchet in `scripts/e2e-baseline.json`. It checks the claim and never runs a browser. It is a named CI skip. The baseline ships unseeded, so the row reads `skip` until a first sweep is recorded. To record it, run `bash scripts/e2e-full.sh`, then `node scripts/check-e2e-freshness.mjs --write --raise-baseline`.
 
-`scripts/app-identity.mjs` states which app and port a sweep measured. State the port with `E2E_DEFAULT_PORT=<port>` at `init`. `scripts/e2e-lease.sh` comes with the freshness set. `tests/e2e/lease-check.ts` holds the lease check that your Playwright `globalSetup` must call first. The install prints the line to add, because repo-gates does not edit a runner configuration.
+`scripts/app-identity.mjs` states which app and port a sweep measured. State the port with `E2E_DEFAULT_PORT=<port>` at `init`. `scripts/e2e-lease.sh` comes with the freshness set. `tests/e2e/lease-check.ts` holds the lease check that your Playwright `globalSetup` is meant to call first. The install prints the line to add, because repo-gates does not edit a runner configuration.
 
 ### The anti-slop plugin: `tools/oxlint/anti-slop/`, `.oxlintrc.json` and the `slop-check` gate
 
@@ -423,7 +423,7 @@ The rules for `inferred` are these:
 - An `on` answer for `board` in `.repo-gates.json` is not inferred on where `bd` or `.beads/` is missing, for the same reason. The evidence says so.
 - The same `on` answer for `lanes` without Playwright, or for `drift` without vitest, stands. It is a partial install, and the installer states it.
 
-A refusal prints `{ "schema": 2, "refusal": { "code", "message" } }` and exits 1. It prints nothing on stderr, and not the `fatal:` line of git either. It writes nothing. These cases are refusals:
+A refusal prints `{ "schema": 2, "refusal": { "code", "message" } }` and exits 1. It prints nothing on stderr, and not the `fatal:` line of git either. It writes nothing. These cases are refusals, among others:
 
 - `--with-board` without `bd` and a `.beads` directory
 - `--with-ai` with `--no-ai`
@@ -466,7 +466,7 @@ Run `npm install`, then `npm test`. Installs in this repository run no scripts, 
 
 If a `.strip-terms` file is present at the repository root, or `REPO_GATES_STRIP_TERMS` names one, the strip test reads it. The file holds one private term for each line. A tracked file or path must not name a term. Git ignores the file, and the owner keeps one locally.
 
-`npm test` never runs a test that needs a real `bd`, with or without bd installed, so it covers the same tests on every machine. Those tests run `bd init` in scratch repositories and drive the installed gates against them. Each one skips with the reason `needs a real bd: npm run test:all runs it`. Each test file that has such tests prints one line that says how many it left out. Every pull request must pass `npm test`.
+`npm test` never runs a test that needs a real `bd`, with or without bd installed, so it covers the same tests on every machine. Those tests run `bd init` in scratch repositories and drive the installed gates against them. Each one skips with the reason `needs a real bd: npm run test:all runs it`. Each test file that has such tests prints one line that says how many it left out. A pull request is expected to pass `npm test`.
 
 `npm run test:all` runs every test, the bd ones included. It needs `bd` on the PATH. The suite was measured against bd 1.3.4. To install bd, run `brew install beads`. The source is at https://github.com/gastownhall/beads. On a machine without bd, each bd test fails and does not skip. A full run therefore cannot go green on a machine that cannot run it. The script sets `REPO_GATES_TEST_BD=1`, which is why it needs a POSIX shell. Windows is not a target of this repository. Every test that needs bd takes its skip from `test/lib/bd.js`. If a test file decides the skip alone, `test/bd.test.js` fails.
 
