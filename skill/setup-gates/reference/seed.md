@@ -9,7 +9,7 @@ recorded as `not seeded: nothing to hold yet`, and its gate stays `skip`.
 | ratchet | before it can be seeded |
 |---|---|
 | `scripts/check-breakpoints.mjs` | a clean tree; writes nothing until a width media feature exists |
-| `scripts/check-test-clones.mjs`, `scripts/check-type-laundering.mjs` | typescript in `node_modules` with a major below 7, a clean tree. On typescript 7 the gates are not installed (the installer's note says so): `not seeded: gate not installed, typescript 7` |
+| `scripts/check-test-clones.mjs`, `scripts/check-type-laundering.mjs` | `oxc-parser` 0.161.0 in `node_modules`, a clean tree. Without it the gates are not installed (the installer's note says so): `not seeded: gate not installed, no oxc-parser 0.161.0` |
 | `scripts/check-parked-items.mjs` (board baseline) | the board layer, a green `node scripts/board-sync.mjs`; writes 0 rows and the commit |
 | `scripts/check-review-undone.mjs` | the board layer, a clean tree; writes 0 and the commit |
 | `scripts/check-red-arms.mjs` (allowlist) | one recorded red arm under `docs/oracles/`, see "The first red-arm record" below; seed with `--write --raise-baseline --reason "initial seed at install"` |

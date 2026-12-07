@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { borrow } from './lib/borrow.js';
 import { bdEnv } from './lib/home.js';
+import { OXC_PARSER } from '../lib/plan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
@@ -69,9 +70,11 @@ test('every manifest prove row has its expectRed text in an assertion in a test 
 
 // ---------------------------------------------------------------------- (b) ---
 
-// typescript: mirrors, test-clones and type-laundering import it; vitest: the installed drift guard is a vitest file.
-const { dir: MODULES, skip: NO_MODULES } = borrow(['typescript/package.json', '.bin/vitest']);
+// typescript: the type-check gate runs its tsc; oxc-parser: mirrors, test-clones and type-laundering import it;
+// vitest: the installed drift guard is a vitest file.
+const { dir: MODULES, skip: NO_MODULES } = borrow(['typescript/package.json', 'oxc-parser/package.json', '.bin/vitest']);
 const TS_PKG = join(MODULES ?? '', 'typescript');
+const OXC_PKG = join(MODULES ?? '', 'oxc-parser');
 const VITEST = join(MODULES ?? '', '.bin', 'vitest');
 
 const cleanEnv = (extra = {}) => {
@@ -100,7 +103,7 @@ function installShim(bin, log) {
 	chmodSync(f, 0o755);
 }
 
-/** Gate names, in order, of an install of every layer on an npm host with bd, Playwright, vitest, typescript and lefthook. */
+/** Gate names, in order, of an install of every layer on an npm host with bd, Playwright, vitest, typescript, oxc-parser and lefthook. */
 const ALL_LAYER_GATES = [
 	'ci-skips',
 	'e2e-discovery',
@@ -129,7 +132,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 			name: 'fx',
 			version: '1.0.0',
 			scripts: { test: 'echo the-test-script-ran' },
-			devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', '@playwright/test': '^1.40.0', lefthook: '^1.0.0' },
+			devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER, '@playwright/test': '^1.40.0', lefthook: '^1.0.0' },
 		}),
 	);
 	writeFileSync(join(dir, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}\n');
@@ -145,10 +148,11 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 		git(dir, 'commit', '-q', '-m', 'bd init');
 	}
 
-	// The one real package: typescript, by symlink, so the three gates that
-	// `import ts from 'typescript'` run for real. Nothing else is borrowed.
+	// The two real packages, by symlink: typescript, so type-check runs for real, and
+	// oxc-parser, so the three gates that import it do. Nothing else is borrowed.
 	mkdirSync(join(dir, 'node_modules'));
 	symlinkSync(TS_PKG, join(dir, 'node_modules', 'typescript'));
+	symlinkSync(OXC_PKG, join(dir, 'node_modules', 'oxc-parser'));
 
 	const shim = mkdtempSync(join(tmpdir(), 'repo-gates-allshim-'));
 	const log = join(shim, 'calls.log');
@@ -202,7 +206,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	//    `npx playwright test --list` the shim answers with an empty list.
 	//  - REAL: ci-skips, red-arms, hook-receipts, parked-items, review-undone,
 	//    lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
-	//    three that import typescript use the real package), baseline-commits,
+	//    three that import oxc-parser use the real package), baseline-commits,
 	//    temp-dirs, and `test` (`npm run test`, a script that echoes). Most read
 	//    `skip`: a fresh install gives them nothing to measure, and say so.
 	//  - NOT COVERED: slop-check (no oxlint here), a Playwright browser, lefthook

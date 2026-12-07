@@ -21,9 +21,9 @@
  * every run where it can only go down.
  *
  * WHAT COUNTS AS A CLONE.  A class, function, or `const f = (…) => …` under
- * the test tree whose NORMALISED body — re-printed from the TypeScript AST
- * with comments removed and whitespace collapsed, exactly the normalisation
- * `check-mirrors.mjs` compares by — is character-identical to another one's.
+ * the test tree whose NORMALISED body (re-printed from the syntax tree with
+ * comments removed and whitespace collapsed, exactly the normalisation
+ * `check-mirrors.mjs` compares by) is character-identical to another one's.
  * A family of n such declarations contributes n-1 "excess" copies; one of
  * them is the original.
  *
@@ -48,12 +48,12 @@
  * `MIN_BODY` below is a constant, not a measured fact about any one repo, so
  * adjust it for a host repo's own test style.
  *
- * WHY NOT jscpd. It is token-based, needs a config file and — the deciding
- * point — a new devDependency. `typescript` is already installed if a repo
- * ships `.ts`, and `scripts/lib/ts-decls.mjs` already produces exactly
- * "normalised declaration body" strings for `check-mirrors.mjs`; this gate is
- * a `Map` over them. ast-grep is structural but matches patterns WITHIN a file
- * and expresses no cross-file grouping, and would add a platform binary.
+ * WHY NOT jscpd. It is token-based and needs a config file, and its tokens
+ * are not the declarations this gate counts. `scripts/lib/ts-decls.mjs`
+ * already produces exactly "normalised declaration body" strings for
+ * `check-mirrors.mjs` (with `oxc-parser`, the one parser the three syntax
+ * gates share); this gate is a `Map` over them. ast-grep is structural but
+ * matches patterns WITHIN a file and expresses no cross-file grouping.
  *
  * WHAT IT IS BLIND TO — say it, do not let the green tick imply more:
  *   - Copies that differ by one identifier. The comparison is deliberately
@@ -73,10 +73,46 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
 import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 import { isTestFile } from './lib/repo-root.mjs';
-import { bodyOf, declarationsOf, parse, ROOT, trackedFiles } from './lib/ts-decls.mjs';
+const {
+	bodyOf,
+	declarationsOf,
+	isFunctionOrClass,
+	lineOf,
+	parse,
+	ROOT,
+	startOf,
+	trackedFiles,
+} = await loadTsDecls();
+
+/**
+ * Load scripts/lib/ts-decls.mjs and REFUSE one of another version. It and the
+ * three parser checks are one unit (see TS_DECLS_VERSION there). A check with a
+ * library of another version fails to link on a missing export, crashes, or
+ * reads every tree as empty and passes. So the library is loaded here, where a
+ * failure can be caught, and asked for its version. This function is the same,
+ * byte for byte, in check-mirrors.mjs, check-test-clones.mjs and
+ * check-type-laundering.mjs.
+ */
+async function loadTsDecls() {
+	const broken = (why) => {
+		console.error(`BROKEN  ${why}`);
+		console.error('  scripts/lib/ts-decls.mjs, check-mirrors.mjs, check-test-clones.mjs and');
+		console.error('  check-type-laundering.mjs are one unit and must come from the same repo-gates');
+		console.error('  version. Fix: re-run the repo-gates installer with');
+		console.error('  `--refresh scripts/lib/ts-decls.mjs`, which refreshes all four, then read `git diff`.');
+		process.exit(1);
+	};
+	let lib;
+	try {
+		lib = await import('./lib/ts-decls.mjs');
+	} catch (err) {
+		broken(`scripts/lib/ts-decls.mjs does not load (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).`);
+	}
+	if (lib.TS_DECLS_VERSION !== 2) broken(`scripts/lib/ts-decls.mjs is version ${lib.TS_DECLS_VERSION ?? 'none'}; this check needs version 2.`);
+	return lib;
+}
 
 const ALLOWLIST = 'scripts/test-clone-allowlist.json';
 const MIN_BODY = 300;
@@ -93,25 +129,19 @@ if (allow.minBody !== MIN_BODY) {
 	process.exit(1);
 }
 
-/** Declarations worth comparing: the things a test file copies wholesale. */
-function isSubject(node) {
-	if (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node)) return true;
-	return (
-		ts.isVariableDeclaration(node) && !!node.initializer && ts.isFunctionLike(node.initializer)
-	);
-}
-
 const families = new Map();
 let scanned = 0;
 
 for (const rel of trackedFiles(isTestFile)) {
 	const sf = parse(rel);
 	for (const { name, node } of declarationsOf(sf)) {
-		if (!isSubject(node)) continue;
+		// Declarations worth comparing: the things a test file copies wholesale
+		// (a class, a function, a `const f = (…) => …`).
+		if (!isFunctionOrClass(node)) continue;
 		const body = bodyOf(node, sf);
 		if (!body || body.length < MIN_BODY) continue;
 		scanned++;
-		const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+		const line = lineOf(sf, startOf(node));
 		if (!families.has(body)) families.set(body, []);
 		families.get(body).push({ rel, line, name });
 	}

@@ -10,7 +10,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RECORD, looseEqual, readRecord, recordText, sameFiles, templateHash, tracked } from '../lib/installed.js';
 import { addGateRows, missingLefthookJobs, browserReach, browserReachArray, bgGateLine, ciSkipArrays, ciSteps, detect, formatterPlan, gatesArray, gatesFor, lefthookBlocks, receiptsOff, tempDirHelpers, tempDirHelpersArray, vitestBrings } from '../lib/plan.js';
-import { PARKED_SUPPRESSION_CANDIDATES, hasClaudeMd, lintFormatRows, resolveSections, suppressionFilesArray } from '../lib/plan.js';
+import { OXC_PARSER, PARSER_FILES, PARSER_GATES, PARKED_SUPPRESSION_CANDIDATES, parserNodeNote, parserSkillLine, hasClaudeMd, lintFormatRows, resolveSections, suppressionFilesArray } from '../lib/plan.js';
 import { resolveLayers } from '../lib/layers.js';
 import { applyHostEdit, biomeEdit, bdOwnedPaths, gatesHostEdit, nodeTypesEdit, noteLine, settingsHostEdit } from '../lib/hostedit.js';
 import { oxlintPlan } from '../lib/oxlint.js';
@@ -112,7 +112,9 @@ Options:
                       exit 1. Takes the same flags as init and agrees with --dry-run on them
   --force             overwrite files that already exist
   --refresh <path>    overwrite that one installed file with this payload's version (repeatable);
-                      a re-run names each kept file that is older than the payload
+                      a re-run names each kept file that is older than the payload.
+                      scripts/lib/ts-decls.mjs and the mirrors, test-clones and
+                      type-laundering checks are one unit: any one refreshes all four
   -h, --help
 `;
 
@@ -149,6 +151,8 @@ const opts = {
 	lefthook: !has('--no-lefthook'),
 	doc: argv[argv.indexOf('--doc') + 1] && has('--doc') ? argv[argv.indexOf('--doc') + 1] : null,
 };
+// The parser gates' four files are one unit (PARSER_FILES): a refresh of any one of them refreshes all four.
+if (PARSER_FILES.some((f) => opts.refresh.has(f))) for (const f of PARSER_FILES) opts.refresh.add(f);
 
 // ------------------------------------------------------------------- root ---
 
@@ -851,13 +855,13 @@ if (opts.drift) {
 
 	// The four ratchet/mirror gates and what they import.
 	copy('scripts/lib/repo-root.mjs', 'scripts/lib/repo-root.mjs');
-	if (d.tsApi.on) copy('scripts/lib/ts-decls.mjs', 'scripts/lib/ts-decls.mjs');
+	if (d.driftParser.on) copy('scripts/lib/ts-decls.mjs', 'scripts/lib/ts-decls.mjs');
 	copy('scripts/lib/ratchet.mjs', 'scripts/lib/ratchet.mjs');
 	copy('scripts/lib/git-env.mjs', 'scripts/lib/git-env.mjs');
 	// These three are copied only when their gate row exists: the ci-skips gate
 	// refuses a scripts/check-* file that no gate row runs, so an unused copy
 	// would red a fresh install.
-	if (d.tsApi.on) {
+	if (d.driftParser.on) {
 		copy('scripts/check-mirrors.mjs', 'scripts/check-mirrors.mjs');
 		copy('scripts/check-test-clones.mjs', 'scripts/check-test-clones.mjs');
 		copy('scripts/check-type-laundering.mjs', 'scripts/check-type-laundering.mjs');
@@ -866,27 +870,44 @@ if (opts.drift) {
 	}
 	copy('scripts/check-breakpoints.mjs', 'scripts/check-breakpoints.mjs');
 	copy('scripts/breakpoint-baseline.json', 'scripts/breakpoint-baseline.json');
-	if (driftNeeds.ratchet !== 'ok') {
-		// Below 7: a typescript 7 has no JS compiler API, so those three would be left out again.
-		missing.push({ part: 'drift', layers: ['drift'], packages: ['typescript'], command: addCommand(d.pm, ['typescript@6']), leaves: driftNeeds.leftOut });
+	if (driftNeeds.ratchet === 'no-parser') {
+		// Exact: the printer is measured against this one version (see OXC_PARSER in lib/plan.js).
+		const parserCommand = addCommand(d.pm, [`oxc-parser@${OXC_PARSER}`], { exact: true });
+		// `leaves`: what the package brings back. The gates left out, and the kept ones that fail without it.
+		missing.push({ part: 'drift', layers: ['drift'], packages: ['oxc-parser'], command: parserCommand, leaves: PARSER_GATES.filter((g) => driftNeeds.leftOut.includes(g) || driftNeeds.keptFailing.includes(g)) });
+		if (driftNeeds.leftOut.length) {
+			notes.push(
+				`${driftNeeds.leftOut.join(' / ')} were NOT installed: they parse with\n` +
+					`    \`oxc-parser\` ${OXC_PARSER}, the version they are measured against, and it is not here\n` +
+					`    (${d.driftParser.why}). They install on a re-run once it is a devDependency.\n` +
+					`    ${parserSkillLine(d.parserNode)}\n` +
+					'    `breakpoints` needs no parser and is in.',
+			);
+		}
+		if (driftNeeds.kept.length) {
+			const failing = driftNeeds.keptFailing;
+			const why = (g) =>
+				d.parserGatesOnTypescript.includes(g)
+					? `it imports \`typescript\`, and this one has no JS compiler API (${d.tsApi.why})`
+					: `it parses with \`oxc-parser\` ${OXC_PARSER}, and that is not here (${d.driftParser.why})`;
+			notes.push(
+				`${driftNeeds.kept.join(' / ')}: kept from an earlier install, with their gate rows.\n` +
+					`    This payload's copies parse with \`oxc-parser\` ${OXC_PARSER}, and it is not here\n` +
+					`    (${d.driftParser.why}), so the kept files were neither compared with them nor\n` +
+					'    refreshed.' +
+					(failing.length
+						? ` These fail now:\n${failing.map((g) => `      ${g}: ${why(g)}\n`).join('')}` +
+							`    Fix: run \`${parserCommand}\`, then re-run with\n` +
+							'    `--refresh scripts/lib/ts-decls.mjs` (it refreshes the four parser files together) and\n' +
+							'    read `git diff` before you commit.'
+						: ' Install it and re-run to have each one named if it is older.'),
+			);
+		}
 	}
-	if (driftNeeds.ratchet === 'no-typescript') {
-		notes.push(
-			'mirrors / test-clones / type-laundering need the `typescript` package\n' +
-				'    (not just a tsconfig.json) to import — not detected, so those three were\n' +
-				'    left out of scripts/gates.sh. `breakpoints` needs no such import and is in.',
-		);
-	} else if (driftNeeds.ratchet === 'no-compiler-api') {
-		notes.push(
-			'mirrors / test-clones / type-laundering were NOT installed: they call the JS\n' +
-				`    compiler API of \`typescript\` (ts.createPrinter), and it has none here (${d.tsApi.why};\n` +
-				'    TypeScript 7 is the native compiler and its main entry exports no such API).\n' +
-				'    They install when the host\'s typescript is below 7.\n' +
-				'    `breakpoints` needs no such import and is in.',
-		);
-	}
+	const nodeNote = parserNodeNote(d.parserNode);
+	if (nodeNote) notes.push(nodeNote);
 	notes.push(
-		`The ratchet gates (${d.tsApi.on ? 'test-clones, type-laundering, breakpoints' : 'breakpoints'}) ship with an\n` +
+		`The ratchet gates (${d.driftParser.on ? 'test-clones, type-laundering, breakpoints' : 'breakpoints'}) ship with an\n` +
 			'    EMPTY allowlist/baseline, because repo-gates does not know this repo\'s own\n' +
 			'    history. While a gate finds nothing to count it exits 0 with "nothing to hold yet"\n' +
 			'    and its row in the gate run reads `skip`, not `ok`; it exits 1 on the\n' +
@@ -895,7 +916,7 @@ if (opts.drift) {
 			'    `node scripts/check-breakpoints.mjs --write --raise-baseline` (every site\n' +
 			'    reads as an ADD against an empty file, so the first write needs\n' +
 			'    --raise-baseline), then commit the seed.' +
-			(d.tsApi.on
+			(d.driftParser.on
 				? ' `mirrors` has no baseline and\n    needs no seed; it holds whatever `@mirrors` annotations already exist.'
 				: ''),
 	);
@@ -1136,12 +1157,20 @@ for (const p of opts.refresh) {
 		notes.push(`--refresh ${p}: this run installs no file at that path, so nothing was refreshed.`);
 	}
 }
+/** For a list of kept files that holds any of PARSER_FILES: the unit they belong to, and the one command for it. */
+const unitLine = (files) =>
+	files.some((f) => PARSER_FILES.includes(f))
+		? `\n    ${PARSER_FILES.join(', ')} are one unit: a check of one version does not run\n` +
+			'    with the library of another. Take them with `--refresh scripts/lib/ts-decls.mjs`, which\n' +
+			'    refreshes all four (so does `--refresh` of any one of them).'
+		: '';
 if (staleFiles.length) {
 	notes.push(
 		'These installed files are older than this repo-gates payload, and this run kept them:\n' +
 			staleFiles.map((f) => `      ${f}`).join('\n') +
 			'\n    To take the new version of one, re-run with --refresh <path> (repeatable). It overwrites\n' +
-			'    that file, so any edit made to it is lost: read `git diff` before you commit.',
+			'    that file, so any edit made to it is lost: read `git diff` before you commit.' +
+			unitLine(staleFiles),
 	);
 }
 if (unrecordedFiles.length) {
@@ -1151,7 +1180,8 @@ if (unrecordedFiles.length) {
 			'    copy from an edit made on purpose:\n' +
 			unrecordedFiles.map((f) => `      ${f}`).join('\n') +
 			'\n    This list is printed once: the record now holds this payload\'s version for them. To take\n' +
-			'    the new version of one, re-run with --refresh <path>, then read `git diff`.',
+			'    the new version of one, re-run with --refresh <path>, then read `git diff`.' +
+			unitLine(unrecordedFiles),
 	);
 }
 if (!sameFiles(recordBefore ?? {}, recordAfter)) {

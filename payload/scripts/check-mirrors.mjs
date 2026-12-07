@@ -26,9 +26,9 @@
  * NAMES, their DEFAULTS, `...rest` and `?`, plus `async` / `function*`, plus a
  * class's `extends` and `implements` — never the parameter types, never the
  * return type, never the symbol's own name. Bodies are re-printed from the
- * TypeScript AST with comments removed, so formatting and commentary are free
- * to differ and nothing else is. See `scripts/lib/ts-decls.mjs` for why each
- * of those is in or out.
+ * syntax tree with comments removed, so formatting and commentary are free to
+ * differ and nothing else is. See `scripts/lib/ts-decls.mjs` for why each of
+ * those is in or out.
  *
  * The comparison is deliberately **identifier-SENSITIVE**. It would have been
  * easy to alpha-rename locals and compare shapes; that is the wrong call here,
@@ -65,26 +65,57 @@
  *
  * WHY NOT ast-grep. Its rule format matches patterns WITHIN a file; this is a
  * cross-file symbol resolution plus a normalised-body comparison, which no
- * declarative pattern expresses. `typescript` parses the extensions `SCANNED` in
- * `scripts/lib/ts-decls.mjs` lists (including a
- * `.svelte` file's script block, extracted in `scripts/lib/ts-decls.mjs`) and
- * needs no new platform binary in CI.
+ * declarative pattern expresses. `oxc-parser` parses the extensions `SCANNED`
+ * in `scripts/lib/ts-decls.mjs` lists (including a `.svelte` file's script
+ * block, extracted in `scripts/lib/ts-decls.mjs`), with no `typescript`
+ * package, so a TypeScript 7 host keeps this gate.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import ts from 'typescript';
-import {
+const {
 	bodyOf,
 	declarationsOf,
+	inComment,
+	leadingTriviaStart,
+	lineOf,
 	NOT_OURS,
 	parse,
 	ROOT,
 	SCANNED,
 	SCANNED_NAMES,
 	sourceTextOf,
+	startOf,
 	trackedFiles,
 	trackedFilesContaining,
-} from './lib/ts-decls.mjs';
+} = await loadTsDecls();
+
+/**
+ * Load scripts/lib/ts-decls.mjs and REFUSE one of another version. It and the
+ * three parser checks are one unit (see TS_DECLS_VERSION there). A check with a
+ * library of another version fails to link on a missing export, crashes, or
+ * reads every tree as empty and passes. So the library is loaded here, where a
+ * failure can be caught, and asked for its version. This function is the same,
+ * byte for byte, in check-mirrors.mjs, check-test-clones.mjs and
+ * check-type-laundering.mjs.
+ */
+async function loadTsDecls() {
+	const broken = (why) => {
+		console.error(`BROKEN  ${why}`);
+		console.error('  scripts/lib/ts-decls.mjs, check-mirrors.mjs, check-test-clones.mjs and');
+		console.error('  check-type-laundering.mjs are one unit and must come from the same repo-gates');
+		console.error('  version. Fix: re-run the repo-gates installer with');
+		console.error('  `--refresh scripts/lib/ts-decls.mjs`, which refreshes all four, then read `git diff`.');
+		process.exit(1);
+	};
+	let lib;
+	try {
+		lib = await import('./lib/ts-decls.mjs');
+	} catch (err) {
+		broken(`scripts/lib/ts-decls.mjs does not load (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).`);
+	}
+	if (lib.TS_DECLS_VERSION !== 2) broken(`scripts/lib/ts-decls.mjs is version ${lib.TS_DECLS_VERSION ?? 'none'}; this check needs version 2.`);
+	return lib;
+}
 
 /** The complete form, anchored: everything after `@mirrors` up to whitespace. */
 const ANNOTATION = /^@mirrors\s+(\S+?)#([A-Za-z_$][\w$]*)(?![\w$])/;
@@ -108,54 +139,21 @@ const isTagPosition = (text, at) =>
 
 const tracked = trackedFiles();
 
-/**
- * Where a declaration's leading trivia begins — i.e. where its JSDoc would sit.
+/*
+ * WHY ONLY A COMMENT COUNTS. A raw text scan for `@mirrors` would also match
+ * the word inside a string literal, such as the one this very file builds for
+ * its own MALFORMED message, and report a false UNATTACHED failure against the
+ * file that explains the annotation. The annotation is a claim only when it is
+ * a COMMENT, so ask the parser, not the text: it reports every comment with its
+ * span, so a `//` inside a string literal, a template, or a regex character
+ * class is not a comment. A comment in a position no declaration owns is still
+ * SEEN (and then reported UNATTACHED), rather than silently skipped.
  *
- * For a `const x = …` the JSDoc attaches to the VariableStatement, not to the
- * VariableDeclaration that carries the name, so `node.pos` starts AFTER the
- * `const` keyword and the annotation falls outside it. That is not a
- * hypothetical off-by-one: it is the first real case this scanner reported as
- * UNATTACHED, until it walked out to the statement.
+ * Inside a JSDoc comment, `inComment` (scripts/lib/ts-decls.mjs) gives the
+ * answer the TypeScript parser these gates used to import gave: a mention a
+ * JSDoc's text holds as text (in backticks, or beside a `{@link}`) is code,
+ * not a claim, so a host that documents the annotation stays green.
  */
-function triviaStart(node) {
-	if (
-		ts.isVariableDeclaration(node) &&
-		node.parent?.declarations?.length === 1 &&
-		node.parent.parent &&
-		ts.isVariableStatement(node.parent.parent)
-	) {
-		return node.parent.parent.pos;
-	}
-	return node.pos;
-}
-
-/**
- * The half-open spans of every real TOKEN in a file. Everything outside them
- * is trivia — whitespace or a comment — because that is the only other thing
- * a source file is made of.
- *
- * WHY THIS EXISTS. A raw text scan for `@mirrors` would also match the word
- * appearing inside a string literal — such as the one this very file builds
- * for its own MALFORMED message — and report a false UNATTACHED failure
- * against the file that explains the annotation. The annotation is a claim
- * only when it is a COMMENT, so ask the parser, not the text: token spans come
- * from the AST, so a `//` inside a string literal, a template, or a regex
- * character class is inside a token and therefore not a comment. It is the
- * complement, not a comment whitelist, so a comment in a position no
- * declaration owns is still SEEN (and then reported UNATTACHED), rather than
- * silently skipped.
- */
-function tokenSpans(sf) {
-	const spans = [];
-	const walk = (node) => {
-		const kids = node.getChildren(sf);
-		if (kids.length === 0) {
-			if (node.end > node.getStart(sf)) spans.push([node.getStart(sf), node.end]);
-		} else for (const k of kids) walk(k);
-	};
-	walk(sf);
-	return spans;
-}
 
 const failures = [];
 let checked = 0;
@@ -167,13 +165,11 @@ for (const rel of tracked) {
 	if (!text.includes('@mirrors')) continue;
 	const sf = parse(rel);
 	const decls = declarationsOf(sf);
-	const spans = tokenSpans(sf);
-	const inComment = (pos) => !spans.some(([s, e]) => pos >= s && pos < e);
 
 	for (const occurrence of text.matchAll(OCCURRENCE)) {
 		const at = occurrence.index;
 		const m = ANNOTATION.exec(text.slice(at, at + 400));
-		if (!inComment(at)) {
+		if (!inComment(sf, at)) {
 			if (m) inCode++;
 			continue;
 		}
@@ -188,10 +184,10 @@ for (const rel of tracked) {
 		const here = `${rel}:${lineOf(at)}`;
 
 		// The declaration this annotation is attached to: the one whose leading
-		// trivia (everything from `pos` up to the first real token) contains it.
-		// The innermost such declaration wins — a JSDoc on a method is inside the
-		// class's trivia span too.
-		const owners = decls.filter((d) => triviaStart(d.node) <= at && at < d.node.getStart(sf));
+		// trivia (from the end of the token before it up to its first token,
+		// see `leadingTriviaStart` in scripts/lib/ts-decls.mjs) contains it. The
+		// innermost such declaration wins.
+		const owners = decls.filter((d) => leadingTriviaStart(sf, d.node) <= at && at < startOf(d.node));
 		const owner = owners.length > 0 ? owners[owners.length - 1] : null;
 
 		// MALFORMED: the word is there and the `#symbol` half is not.
@@ -254,8 +250,7 @@ for (const rel of tracked) {
 				`AMBIGUOUS SYMBOL  ${here}  (${owner.name})`,
 				`  \`${targetSymbol}\` is declared ${candidatesByName.length} times in ${targetRel}:`,
 				...candidatesByName.map(
-					(d) =>
-						`    line ${targetSf.getLineAndCharacterOfPosition(d.node.getStart(targetSf)).line + 1}`,
+					(d) => `    line ${lineOf(targetSf, startOf(d.node))}`,
 				),
 				'  One of them is probably a local shadowing the top-level one. A comparator',
 				'  that picks by traversal order can hold against a declaration nobody meant.',

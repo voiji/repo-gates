@@ -34,7 +34,8 @@ step 2 chooses the mode; the approval is the owner's yes to everything step 2 th
 - Never install into a repo that step 1 refuses. Never install a package without the owner's
   yes: a package is installed only after yes, for that package, and then by the `command` of
   its `missingPackages` row (and the row's `then.command` and `fix`, where it has them) and nothing else.
-  A skipped package, and every package of inferred mode, is named, not installed.
+  A skipped package, and every package of inferred mode but `oxc-parser`, is named, not installed.
+  The owner's "Install inferred plan" is the yes for an `oxc-parser` row the table shows as `install`.
 - Never `git add -A`, merge, push, or open a pull request.
 - Never write to any repository other than the host being set up. The repo-gates
   checkout is read, not written.
@@ -173,16 +174,16 @@ a failure blocks: [reference/preflight.md](reference/preflight.md). Run each row
   in the plan needs is skipped: the agent does not stop for it. The "applies when" column of
   [reference/preflight.md](reference/preflight.md) gives, for each row, the key of the object that says so.
 - A missing prerequisite that is a row of `missingPackages` (a package: `lefthook`, `@oxlint/plugins`,
-  `vitest`, `typescript`, `@types/node`, `@playwright/test`, `oxlint`, `oxfmt`) is not a STOP: it goes to the step 2 table as
+  `vitest`, `oxc-parser`, `@types/node`, `@playwright/test`, `oxlint`, `oxfmt`) is not a STOP: it goes to the step 2 table as
   that row, and the owner answers it there (`install`, `skip` or `self`). Where `node_modules` lacks the
   package of a tool the host does declare, say so beside the row.
 - A missing prerequisite that is not a row (`bd` where the board layer is wanted, a declared tool absent from
   `node_modules`, a tool that does not run) is a STOP at this step that names it for the owner. Do not carry it
   into step 3 to find it there. The owner adds it and you start over, or says to proceed with that layer
   or part skipped; the skip, with its reason, goes into the plan and the receipt.
-- typescript 7 or newer is not a STOP: the installer leaves mirrors, test-clones and
-  type-laundering out and says why. Proceed, and report the three as `not installed`
-  with that reason.
+- A host without `oxc-parser` 0.161.0 is not a STOP: the installer leaves mirrors, test-clones and
+  type-laundering out, says why, and adds the `oxc-parser` row to `missingPackages` with the exact
+  command. The owner answers that row in the step 2 table. TypeScript 7 is no reason to leave them out.
 
 ## Step 2 — Plan
 
@@ -218,21 +219,27 @@ from the step 1b object.
   (`inferred.packages[].answer`). A row of the Playwright kind
   has a `then.command` that downloads browsers; say its `then.note` and its `needs`. A row that has
   a `line` (the lefthook row): print that line, word for word, beside the row. It is the row's, in
-  inferred mode too, where the answer is `skip`. A row with a `fix` (oxlint, oxfmt: offered where the host
+  inferred mode too, where the answer is `skip`. The `oxc-parser` row is `install` in inferred mode
+  when the drift layer is inferred on: say so beside it, with its `evidence`. A row with a `fix` (oxlint, oxfmt: offered where the host
   has no linter, or no formatter and no eslint): say that step 3 runs that command over the whole tree, in a
   commit of its own, right after the package. A row with `after` and a `command` of null (`@oxlint/plugins`):
   say that step 3 installs it after the package that `after` names. It takes the exact version of that package.
 - `hostChoices`, when the host has a `.repo-gates.json`: the answers it holds are the owner's
   already, each layer and package it names is marked "from `.repo-gates.json`", and
-  `hostChoices.unused` lists answers about packages the host no longer lacks.
+  `hostChoices.unused` lists the answers no row reads, and `hostChoices.unusedWhy` gives the reason for
+  each, in one line. Show that line beside the answer. An answer for `typescript` is from an older
+  repo-gates, whose drift row was `typescript`: it does not answer the `oxc-parser` row.
 
 **The question.** Ask one question, with two answers: "Install inferred plan" or "Choose each
 option". In Claude Code, ask it with the AskUserQuestion tool. Elsewhere, ask the same question in
 plain text and wait for the answer.
 
-- **Install inferred plan.** The layer flags are `inferred.flags`, exactly. Inferred mode never
-  installs a package: each missing package in it is `skip` (skip part), so the part it brings
-  back stays out, and the table says so. A `.repo-gates.json` answer is used as it stands.
+- **Install inferred plan.** The layer flags are `inferred.flags`, exactly. Inferred mode installs one package, `oxc-parser`
+  (owner ruling 2026-12-06). It does so only when the drift layer is on and the host's Node is not below the parser's
+  range (the host's pin, else the installer's Node; a pin it cannot judge counts as in range): then
+  `inferred.packages[].answer` is `install`. Without the parser, the drift layer leaves out three of its gates. Every
+  other missing package in it is `skip` (skip part), so the part it brings back stays out, and the table says so.
+  A `.repo-gates.json` answer is used as it stands, so the host can still decline `oxc-parser` there.
 - **Choose each option.** Picked mode is one set of checkboxes, asked at once: in Claude Code, ONE
   AskUserQuestion call that holds every question below, each with `multiSelect` true. Elsewhere, one
   plain-text checklist with the same groups, and wait for the answer.
@@ -320,7 +327,7 @@ Expect exit 0 and a first line `repo-gates (dry run — nothing written)`, then 
 `hooks`, the gate set, `wrote:`, `skipped:` and `notes:`. Exit 1 is a refusal (see
 below). In a rehearsal the repo path, the memory path and the published ref default
 are the clone's, and the clone has no `node_modules`, so a decision the installer
-derives from an installed package (the typescript major, which gates it installs)
+derives from an installed package (the `oxc-parser` version, which gates it installs)
 is taken from the declared range there and can differ from the install; say so. Then `rm -rf "$R"`.
 The dry run is of the host as it is now: a part a package the owner said yes to brings back shows as
 left out in it, and step 3 compares the install with a fresh dry run taken after that package.
@@ -347,6 +354,7 @@ as its own commit (`chore: .repo-gates.json`). It is written here, after the app
 before the install, so the tree stays clean for the `comm` check below and for the next run's 1c.
 
 Then install each package the owner answered `install`, one at a time, in the order of the offer object.
+In inferred mode, that is each package whose `inferred.packages[].answer` is `install`.
 Use exactly the `command` of its `missingPackages` row, then its `then.command` where the row has one (the browser
 download of Playwright), and nothing else. A package no one said yes to is not installed. A row with `after` has no
 command in the offer object. When the package that `after` names is in, take the plan again with the same layer
@@ -369,7 +377,8 @@ dry run with the same flags and compare it with the approved one. The difference
 part the row names (`part`) coming in: its files under `wrote:`, its gate row, its `host files:` lines and notes
 (a `NOT edited` line among them is an edit for step 3 or 4 as usual), and the note that said the package was
 missing. Also allowed is what the row's `leaves` names: the `vitest` row names the `temp-dirs` gate, its script
-and the unit-test helper, which come with vitest. Anything else: STOP and show it. Show the owner the differences, and put them in the receipt's `owed:` where
+and the unit-test helper, which come with vitest. The `oxc-parser` row names the parser gates, which come with
+their scripts, `scripts/lib/ts-decls.mjs` and their allowlists. Anything else: STOP and show it. Show the owner the differences, and put them in the receipt's `owed:` where
 they are notes. The fresh dry run is the one the install below must equal.
 
 Then the install command the approved dry run showed, flag for flag, with the layer flags of the owner's answer:
@@ -535,7 +544,7 @@ stayed `skip` has the reason step 2 gives (`its layer is off`, `needs <after>`):
 ```
 repo-gates <source sha, from the install log's source: line> -> <host> @ <HEAD sha>, branch <branch>, commits <first>..<last>
 source: <the log's source: line, verbatim>; preflight sha <sha> (the same: a difference stopped the install in step 3)
-preflight: <package manager> <lock>, typescript <v> (mirrors, test-clones, type-laundering: installed | not installed, typescript 7); hooks owner <…>; tools missing: <none | list>
+preflight: <package manager> <lock>, typescript <v>, oxc-parser <v | none> (mirrors, test-clones, type-laundering: installed | kept, not refreshed | not installed, no oxc-parser 0.161.0); hooks owner <…>; tools missing: <none | list>
 layers: core <installed>; board <installed | skipped: reason>; lanes-e2e <…>; ai <…>
 choices: <inferred plan | picked>; every layer and every missing package, one line each
   layer <name>  <on | off>  <inferred | picked>  evidence: <inferred.<name>.evidence of the fresh plan>

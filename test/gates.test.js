@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import { OXC_PARSER } from '../lib/plan.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
 // macOS ships bash 3.2 at /bin/bash, where an empty array under `set -u` is an
@@ -315,15 +316,15 @@ test('ci-skips: look-alike names (check:fix-me, lint:fixtures) and a real lint:c
 	}
 });
 
-test('ci-skips is green on a fresh --all install, with and without the typescript package', () => {
-	for (const devDependencies of [{ vitest: '^2.0.0' }, { vitest: '^2.0.0', typescript: '^5.0.0' }]) {
+test('ci-skips is green on a fresh --all install, with and without the oxc-parser package', () => {
+	for (const devDependencies of [{ vitest: '^2.0.0', typescript: '^5.0.0' }, { vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER }]) {
 		const dir = scratch({ devDependencies });
 		const out = init(dir, '--all');
 		assert.doesNotMatch(out, /ci-skips gate is RED/);
 		const r = ciSkips(dir);
 		assert.equal(r.status, 0, r.out);
 		// A check script is copied exactly when its gate row exists.
-		assert.equal(existsSync(join(dir, 'scripts/check-mirrors.mjs')), Boolean(devDependencies.typescript));
+		assert.equal(existsSync(join(dir, 'scripts/check-mirrors.mjs')), Boolean(devDependencies['oxc-parser']));
 	}
 });
 

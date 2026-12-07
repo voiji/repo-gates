@@ -260,7 +260,7 @@ test('.repo-gates.json: answers override inference, hostChoices carries them and
 	const dir = withChoices({ layers: { lanes: 'on', drift: 'on', ai: 'off' }, packages: { '@playwright/test': 'install' } }, { files: { 'CLAUDE.md': '# host\n' }, pkg: {} });
 	const { json, status } = plan(dir);
 	assert.equal(status, 0);
-	assert.deepEqual(json.hostChoices, { file: FILE, layers: { lanes: 'on', drift: 'on', ai: 'off' }, packages: { '@playwright/test': 'install' }, unused: [] });
+	assert.deepEqual(json.hostChoices, { file: FILE, layers: { lanes: 'on', drift: 'on', ai: 'off' }, packages: { '@playwright/test': 'install' }, unused: [], unusedWhy: {} });
 	const l = json.inferred;
 	// lanes and drift are on though neither prerequisite was detected; ai is off though CLAUDE.md is there.
 	assert.deepEqual([l.lanes.on, l.drift.on, l.ai.on, l.board.on], [true, true, false, false]);
@@ -279,6 +279,142 @@ test('.repo-gates.json: an answer for a package the host no longer lacks is repo
 	const { json, status } = plan(withChoices({ packages: { vitest: 'self', '@playwright/test': 'skip' } }));
 	assert.equal(status, 0);
 	assert.deepEqual(json.hostChoices.unused, ['vitest']);
+	assert.deepEqual(Object.keys(json.hostChoices.unusedWhy), ['vitest']);
+});
+
+// The drift layer adds its parser by default (owner ruling 2026-12-06): the oxc-parser row is the one package inferred
+// mode installs, and only where the drift layer itself is inferred on. The host can still decline it.
+const parserRow = (json) => json.inferred.packages.find((p) => p.id === 'oxc-parser');
+
+test('inferred mode answers install for the oxc-parser row when the drift layer is inferred on, and skip for every other package', () => {
+	const { json, status } = plan(host({ pkg: VT }), ['--with-drift']);
+	assert.equal(status, 0);
+	assert.equal(json.inferred.drift.on, true);
+	assert.equal(parserRow(json).answer, 'install');
+	assert.match(parserRow(json).evidence, /drift layer/);
+	for (const p of json.inferred.packages.filter((x) => x.id !== 'oxc-parser')) assert.equal(p.answer, 'skip', p.id);
+});
+
+test('inferred mode answers skip for the oxc-parser row when the drift layer is inferred off, and says why', () => {
+	const { json } = plan(host(), ['--with-drift']);
+	assert.equal(json.inferred.drift.on, false);
+	assert.equal(parserRow(json).answer, 'skip');
+	assert.match(parserRow(json).evidence, /drift layer is off/);
+});
+
+test('.repo-gates.json: the host can still decline the oxc-parser row', () => {
+	const { json } = plan(withChoices({ packages: { 'oxc-parser': 'skip' } }, { pkg: VT }), ['--with-drift']);
+	assert.deepEqual([parserRow(json).answer, parserRow(json).evidence], ['skip', FILE]);
+});
+
+test('.repo-gates.json: an answer to the old typescript drift row is unused, with a reason that names the oxc-parser row', () => {
+	const { json, status } = plan(withChoices({ packages: { typescript: 'skip', vitest: 'self' } }, { pkg: VT }), ['--with-drift']);
+	assert.equal(status, 0);
+	// Not mapped: the answer was given for another package, and a mapped `skip` would undo the default.
+	assert.equal(parserRow(json).answer, 'install');
+	assert.deepEqual(json.hostChoices.unused, ['typescript', 'vitest']);
+	assert.match(json.hostChoices.unusedWhy.typescript, /oxc-parser/);
+	assert.match(json.hostChoices.unusedWhy.vitest, /no longer lacks/);
+	assert.equal(json.hostChoices.unusedWhy.typescript.includes('\n'), false, 'one line');
+});
+
+test('inferred mode answers skip for the oxc-parser row on a Node below the parser\'s floor, and says so', async () => {
+	const { inferPlan } = await import('../lib/infer.js');
+	const { OXC_PARSER_NODE, parserNodeFor } = await import('../lib/plan.js');
+	// No pin in an empty directory: the installer's Node decides, passed in so the suite need not run on that Node.
+	const bare = mkdtempSync(join(tmpdir(), 'rg-nopin-'));
+	const facts = (node) => ({
+		d: { playwright: false, vitest: true, vitestWhy: 'vitest dependency', beads: false, bd: false, claudeMd: false, claudeDir: false, parserNode: parserNodeFor(bare, {}, node) },
+		onDisk: Object.fromEntries(LAYERS.map((l) => [l, { found: false, marker: 'x' }])),
+		boardMissing: ['`bd` is not on the PATH'],
+		hostChoices: null,
+		missing: [{ id: 'oxc-parser', part: 'drift' }],
+	});
+	const old = inferPlan(facts('18.20.4')).packages[0];
+	assert.equal(old.answer, 'skip');
+	assert.ok(old.evidence.includes('18.20.4') && old.evidence.includes(OXC_PARSER_NODE), old.evidence);
+	assert.match(old.evidence, /the host pins no Node, and the installer runs on Node 18\.20\.4/);
+	assert.equal(inferPlan(facts('20.19.0')).packages[0].answer, 'install');
+	assert.equal(inferPlan(facts('22.11.0')).packages[0].answer, 'skip');
+	assert.equal(inferPlan(facts('24.0.0')).packages[0].answer, 'install');
+});
+
+// The parser gates run on the host's Node, so the host's own pin decides, not the Node that runs the installer.
+const PARSER_NOTE = /parse with `oxc-parser`, which needs Node/;
+const ADDS = /The setup skill adds it with the drift layer unless the owner declines it\./;
+const DOES_NOT_ADD = /The setup skill does not add it by default/;
+const count = (notes, re) => notes.filter((n) => re.test(n)).length;
+
+for (const [name, o, source] of [
+	['.nvmrc', { files: { '.nvmrc': 'v18.20.4\n' } }, '.nvmrc'],
+	['.node-version', { files: { '.node-version': '16\n' } }, '.node-version'],
+	['.tool-versions', { files: { '.tool-versions': 'python 3.12.0\nnodejs 18.20.4\n' } }, '.tool-versions'],
+	['volta.node', { pkg: { volta: { node: '18.20.4' } } }, 'package.json volta.node'],
+	['engines.node, an exact version', { pkg: { engines: { node: '21.7.0' } } }, 'package.json engines.node'],
+]) {
+	test(`the oxc-parser row is skip on a host that pins a Node below the parser's range in ${name}, whatever Node runs the installer`, () => {
+		const dir = host({ ...o, pkg: { ...(o.pkg ?? {}), devDependencies: VT.devDependencies } });
+		const { status, json } = plan(dir, ['--with-drift']);
+		assert.equal(status, 0);
+		const row = parserRow(json);
+		assert.equal(row.answer, 'skip', row.evidence);
+		assert.ok(row.evidence.startsWith(`${source} pins Node`), row.evidence);
+		assert.equal(count(json.notes, PARSER_NOTE), 1, json.notes.join('\n---\n'));
+		assert.ok(json.notes.find((n) => PARSER_NOTE.test(n)).includes(source));
+		// One message per case: the left-out note says the skill does not add the parser, and nothing says it does.
+		assert.equal(count(json.notes, DOES_NOT_ADD), 1, json.notes.join('\n---\n'));
+		assert.equal(count(json.notes, ADDS), 0, json.notes.join('\n---\n'));
+	});
+}
+
+for (const [name, o] of [
+	['an alias in .nvmrc', { files: { '.nvmrc': 'lts/*\n' } }],
+	['a range in engines.node', { pkg: { engines: { node: '>=18' } } }],
+	['a bare major that straddles the floor in .nvmrc', { files: { '.nvmrc': '22\n' } }],
+]) {
+	test(`the oxc-parser row is install on a host whose Node pin cannot be decided (${name}), with one note naming the range`, async () => {
+		const { OXC_PARSER_NODE } = await import('../lib/plan.js');
+		const dir = host({ ...o, pkg: { ...(o.pkg ?? {}), devDependencies: VT.devDependencies } });
+		const { status, json } = plan(dir, ['--with-drift']);
+		assert.equal(status, 0);
+		const row = parserRow(json);
+		assert.equal(row.answer, 'install', row.evidence);
+		assert.ok(row.evidence.includes(OXC_PARSER_NODE), row.evidence);
+		assert.equal(count(json.notes, PARSER_NOTE), 1, json.notes.join('\n---\n'));
+		assert.ok(json.notes.find((n) => PARSER_NOTE.test(n)).includes(OXC_PARSER_NODE));
+		assert.equal(count(json.notes, ADDS), 1, json.notes.join('\n---\n'));
+		assert.equal(count(json.notes, DOES_NOT_ADD), 0, json.notes.join('\n---\n'));
+	});
+}
+
+test('a host pin in the parser\'s range decides install even where the installer\'s own Node is below it', async () => {
+	const { parserNodeFor } = await import('../lib/plan.js');
+	const dir = mkdtempSync(join(tmpdir(), 'rg-pin-'));
+	writeFileSync(join(dir, '.nvmrc'), '22.12.0\n');
+	assert.deepEqual(parserNodeFor(dir, {}, '18.20.4'), { verdict: 'in', version: '22.12.0', source: '.nvmrc' });
+	// The order: .nvmrc, .node-version, .tool-versions, volta.node, engines.node. The first that holds a value decides.
+	const pkg = { volta: { node: '18.20.4' }, engines: { node: '18.20.4' } };
+	assert.equal(parserNodeFor(dir, pkg, '18.20.4').source, '.nvmrc');
+	// .nvmrc wins over .node-version when both hold a value.
+	writeFileSync(join(dir, '.node-version'), '18.20.4\n');
+	assert.deepEqual(parserNodeFor(dir, pkg, '18.20.4'), { verdict: 'in', version: '22.12.0', source: '.nvmrc' });
+	writeFileSync(join(dir, '.nvmrc'), '\n# no version\n');
+	writeFileSync(join(dir, '.node-version'), '24\n');
+	assert.deepEqual(parserNodeFor(dir, pkg, '18.20.4'), { verdict: 'in', version: '24', source: '.node-version' });
+	const bare = mkdtempSync(join(tmpdir(), 'rg-pin-'));
+	writeFileSync(join(bare, '.tool-versions'), 'node 20.19\n');
+	assert.deepEqual(parserNodeFor(bare, pkg, '18.20.4'), { verdict: 'in', version: '20.19', source: '.tool-versions' });
+	assert.equal(parserNodeFor(mkdtempSync(join(tmpdir(), 'rg-pin-')), pkg, '24.0.0').source, 'package.json volta.node');
+	assert.equal(parserNodeFor(mkdtempSync(join(tmpdir(), 'rg-pin-')), { engines: { node: '24.1.0' } }, '18.20.4').verdict, 'in');
+	assert.deepEqual(parserNodeFor(mkdtempSync(join(tmpdir(), 'rg-pin-')), {}, '24.0.0'), { verdict: 'in', version: '24.0.0', source: null });
+});
+
+test('a host that pins no Node and runs the installer on a supported one gets install, the skill line that adds it, and no Node note', () => {
+	const { status, json } = plan(host({ pkg: VT }), ['--with-drift']);
+	assert.equal(status, 0);
+	assert.equal(parserRow(json).answer, 'install');
+	assert.equal(count(json.notes, PARSER_NOTE), 0, json.notes.join('\n---\n'));
+	assert.equal(count(json.notes, ADDS), 1, json.notes.join('\n---\n'));
 });
 
 test('.repo-gates.json: no file means hostChoices is null and inference alone decides', () => {
@@ -452,10 +588,11 @@ test('the Never list says a package is installed only after its own yes, by the 
 	assert.match(s, /nothing else/i);
 });
 
-test('inferred mode never installs a package: every missing package in it is skip part, and the table says so', () => {
+test('inferred mode installs one package, oxc-parser with the drift layer: every other missing package in it is skip part, and the table says so', () => {
 	const s = flat(STEP2);
-	assert.match(s, /Inferred mode never installs a package/);
+	assert.match(s, /Inferred mode installs one package, `oxc-parser`/);
 	assert.match(s, /skip part/);
+	assert.match(flat(SKILL), /every package of inferred mode but `oxc-parser`, is named, not installed/);
 });
 
 test('step 2 shows the installer command and its --dry-run for approval, and the owner approves once, at its end', () => {
@@ -695,4 +832,15 @@ test('L6: the lefthook row names what is left out and carries the one line the t
 	assert.match(s, /`line`[^.]*row/);
 	assert.match(s, /`line`[\s\S]{0,200}inferred mode/i);
 	assert.ok(!ALL.includes(row.line), 'the line is the row\'s, not prose of the skill');
+});
+
+test('a Node pin file that cannot be read (a directory) is skipped, not a crash', async () => {
+	const { hostNodePin } = await import('../lib/plan.js');
+	const dir = mkdtempSync(join(tmpdir(), 'rg-pin-'));
+	mkdirSync(join(dir, '.nvmrc'));
+	writeFileSync(join(dir, '.node-version'), '24\n');
+	assert.deepEqual(hostNodePin(dir, {}), { source: '.node-version', version: '24' });
+	const only = mkdtempSync(join(tmpdir(), 'rg-pin-'));
+	mkdirSync(join(only, '.tool-versions'));
+	assert.equal(hostNodePin(only, {}), null);
 });

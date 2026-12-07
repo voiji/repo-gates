@@ -297,7 +297,7 @@ test('the seed how-to names the lease form the lease script documents, and the r
 });
 
 test('step 2 and step 3 carry the rehearsal and lefthook-box sentences', () => {
-	assert.match(SKILL, /the clone has no `node_modules`[^.]*typescript major/);
+	assert.match(SKILL, /the clone has no `node_modules`[^.]*`oxc-parser` version/);
 	assert.match(SKILL, /core\.hooksPath is set locally to … Skipping hook sync/);
 	assert.match(SKILL, /not\s+an error/);
 });

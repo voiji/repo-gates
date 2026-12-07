@@ -9,6 +9,7 @@ import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { OXC_PARSER } from '../lib/plan.js';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -196,11 +197,12 @@ test('shape: --with-drift on a host without vitest and with typescript but no le
 	assert.equal(json.missingPackages.find((x) => x.part === 'hooks'), undefined);
 });
 
-test('shape: --with-drift without the typescript package names it, with the gates it leaves out', () => {
+test('shape: --with-drift without the oxc-parser package names it, exact, with the gates it leaves out', () => {
 	const { dir } = SHAPES.bare();
 	const { json } = plan(dir, ['--with-drift']);
-	const m = json.missingPackages.find((x) => x.part === 'drift' && x.packages.includes('typescript'));
-	assert.equal(m.command, 'npm i -D typescript@6');
+	const m = json.missingPackages.find((x) => x.part === 'drift' && x.packages.includes('oxc-parser'));
+	assert.equal(m.command, `npm i -D --save-exact oxc-parser@${OXC_PARSER}`);
+	assert.equal(json.detected.oxcParser, false);
 	assert.deepEqual(json.layers.drift.partsLeftOut, ['mirrors', 'test-clones', 'type-laundering']);
 });
 

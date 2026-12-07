@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
+import { OXC_PARSER } from '../lib/plan.js';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'repo-gates.js');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -256,7 +257,7 @@ test('baseline-commits is installed with the baselines it guards, and not withou
 });
 
 test('baseline-commits exits 0 on a fresh install into a repo with earlier history, and SKIPs: every field is unseeded', () => {
-	const dir = fixture({ typescript: '^5.0.0' });
+	const dir = fixture({ typescript: '^5.0.0', 'oxc-parser': OXC_PARSER });
 	init(dir, '--with-drift');
 	commit(dir, 'install');
 	const r = node(dir, 'scripts/check-baseline-commits.mjs');
@@ -269,7 +270,7 @@ test('baseline-commits exits 0 on a fresh install into a repo with earlier histo
 });
 
 test('baseline-commits inversion: a stamp dissolved by a squash merge is red, a re-stamp on the merged tree is green', () => {
-	const dir = fixture({ typescript: '^5.0.0' });
+	const dir = fixture({ typescript: '^5.0.0', 'oxc-parser': OXC_PARSER });
 	init(dir, '--with-drift');
 	commit(dir, 'install');
 

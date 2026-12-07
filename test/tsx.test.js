@@ -1,6 +1,6 @@
-// Mirrors, test-clones and type-laundering read .tsx/.jsx/.mts/.cts/.cjs, each in the script kind
+// Mirrors, test-clones and type-laundering read .tsx/.jsx/.mts/.cts/.cjs, each in the language
 // its extension needs. Each claim by inversion in a scratch git host with the payload scripts copied in and
-// `typescript` lent from repo-gates' own node_modules; SKIPS when it is not installed (a skip is not a pass).
+// `oxc-parser` lent from repo-gates' own node_modules; SKIPS when it is not installed (a skip is not a pass).
 import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { borrow } from './lib/borrow.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { dir: MODULES, skip: SKIP } = borrow(['typescript/package.json']);
+const { dir: MODULES, skip: SKIP } = borrow(['oxc-parser/package.json']);
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8' });
 
 /** A scratch host: the drift scripts installed as they would be, plus `files`, committed. */
@@ -75,6 +75,26 @@ test('type-laundering reads .test.mts and .test.cts', { skip: SKIP }, () => {
 	assert.match(r.out, /src\/b\.test\.cts/, r.out);
 });
 
+// Code the TypeScript parser read and oxc refuses: oxc gives an empty program for it (one error, no statements), so a
+// gate that walked that program would find no cast where the old one found one.
+for (const [name, broken] of [
+	['an enum member with a numeric name', 'enum E { 1 = 2 }\n'],
+	['an assignment to an optional chain', 'declare const a: { b?: number };\na?.b = 1;\n'],
+	['a regular expression with a repeated flag', 'export const r = /x/gg;\n'],
+]) {
+	test(`type-laundering refuses a file the parser cannot read, as BROKEN, not as a file with no casts: ${name}`, { skip: SKIP }, () => {
+		const dir = host({
+			'src/client.ts': 'export type Client = { get(): string };\n',
+			'src/a.test.ts': `import type { Client } from './client';\nexport const c = {} as unknown as Client;\n${broken}`,
+		});
+		const r = gate(dir, 'type-laundering');
+		assert.equal(r.status, 1, r.out);
+		assert.match(r.out, /ts-decls is BROKEN on src\/a\.test\.ts: the parser reported/, r.out);
+		assert.match(r.out, /zero reads as clean/, r.out);
+		assert.doesNotMatch(r.out, /0 chain|SKIP/, r.out);
+	});
+}
+
 test('test-clones finds identical test doubles when one lives in a .tsx file', { skip: SKIP }, () => {
 	const dir = host({ 'src/a.test.ts': TWIN, 'src/b.test.tsx': `${TWIN}export const el = <p>x</p>;\n` });
 	const r = gate(dir, 'test-clones');
@@ -89,6 +109,46 @@ test('test-clones reads a .test.mts and a .test.cts', { skip: SKIP }, () => {
 	assert.match(r.out, /a\.test\.mts/, r.out);
 	assert.match(r.out, /b\.test\.cts/, r.out);
 });
+
+test('mirrors reads an annotation documented in a JSDoc (in backticks, beside a {@link}) as text, as the TypeScript parser did, and still checks a real one', { skip: SKIP }, () => {
+	// Built by join, as `mirrors` above: the form a host's own docs show, with a path that does not exist.
+	const shown = ['@mirrors', './nowhere#gone'].join(' ');
+	const body = 'export function total(rows: number[]): number {\n\tlet sum = 0;\n\tfor (const row of rows) sum += row * 2 + 1;\n\treturn sum;\n}\n';
+	const dir = host({
+		'src/a.ts': body,
+		'src/docs.ts': [
+			`/**\n * Mark a copy with \`${shown}\` on its JSDoc.\n */\nexport function first() { return 1; }\n`,
+			`/** See {@link first} for the form (${shown}). */\nexport function second() { return 2; }\n`,
+			`/**\n * Copy of {@link total}, \`${shown}\` style.\n * ${['@mirrors', ['.', 'a.ts#total'].join('/')].join(' ')}\n */\n${body.replace('total', 'copy')}`,
+		].join('\n'),
+	});
+	const r = gate(dir, 'mirrors');
+	assert.equal(r.status, 0, r.out);
+	assert.match(r.out, /1 annotation\(s\), 1 holding, 0 broken/, r.out);
+	assert.match(r.out, /occurrence\(s\) in code, not comments/, r.out);
+	assert.doesNotMatch(r.out, /UNRESOLVED/, r.out);
+});
+
+// oxc ends a `//` comment after its trailing spaces and tabs; the TypeScript parser read that comment as the
+// declaration's leading trivia all the same. A wrong path must stay UNRESOLVED PATH, not turn UNATTACHED.
+for (const [ws, wsName] of [[' ', 'a trailing space'], ['\t', 'a trailing tab'], [' \t ', 'spaces and a tab']]) {
+	for (const [eol, eolName] of [['\n', 'LF'], ['\r\n', 'CRLF']]) {
+		test(`mirrors attaches a // annotation with ${wsName} after it (${eolName})`, { skip: SKIP }, () => {
+			const fn = 'export function original(x: number) { return x + 1; }';
+			const line = (target) => ['//', '@mirrors', `${target}${ws}`].join(' ');
+			const ok = host({ 'src/other.ts': `${fn}${eol}`, 'src/b.ts': `${line('src/other.ts#original')}${eol}${fn}${eol}` });
+			const r = gate(ok, 'mirrors');
+			assert.equal(r.status, 0, r.out);
+			assert.match(r.out, /1 annotation\(s\), 1 holding, 0 broken/, r.out);
+			assert.match(r.out, /src\/b\.ts:1 original == src\/other\.ts#original/, r.out);
+			const bad = host({ 'src/other.ts': `${fn}${eol}`, 'src/b.ts': `${line('src/nowhere.ts#original')}${eol}${fn}${eol}` });
+			const b = gate(bad, 'mirrors');
+			assert.equal(b.status, 1, b.out);
+			assert.match(b.out, /UNRESOLVED PATH/, b.out);
+			assert.doesNotMatch(b.out, /UNATTACHED/, b.out);
+		});
+	}
+}
 
 test('mirrors holds a .tsx mirror and refuses a broken one', { skip: SKIP }, () => {
 	const dir = host({
@@ -197,7 +257,7 @@ test('a .js file holding a generic arrow `<T>(x) => x` is BROKEN, as the cast `<
 	assert.match(r.out, /ts-decls is BROKEN on src\/[ab]\.js/, r.out);
 });
 
-test('check-temp-dirs lists the same extensions as ts-decls (it cannot import it: that needs typescript)', { skip: SKIP }, () => {
+test('check-temp-dirs lists the same extensions as ts-decls (it cannot import it: that needs oxc-parser)', { skip: SKIP }, () => {
 	const dir = host({});
 	const decls = spawnSync(
 		process.execPath,

@@ -99,3 +99,21 @@ test('--dry-run writes nothing and prints the line the real run prints, with WOU
 	assert.ok(line(dry));
 	assert.equal(line(dry), line(real).replace(': added ', ': WOULD add '));
 });
+
+// Measured: pnpm 10.33 and 12.27 refuse `add --exact` and take `--save-exact`; npm takes `--save-exact`; bun,
+// yarn 1 and yarn berry take `--exact`. The oxc-parser pin sends every drift host through this command.
+test('addCommand pins an exact version with the flag each package manager accepts', async () => {
+	const { addCommand } = await import('../lib/pkg-json.js');
+	const { PMS } = await import('../lib/plan.js');
+	const want = {
+		bun: 'bun add -D --exact oxc-parser@1.2.3',
+		pnpm: 'pnpm add -D --save-exact oxc-parser@1.2.3',
+		yarn: 'yarn add -D --exact oxc-parser@1.2.3',
+		npm: 'npm i -D --save-exact oxc-parser@1.2.3',
+	};
+	assert.deepEqual(PMS.map((p) => p.name).sort(), Object.keys(want).sort());
+	for (const pm of PMS) {
+		assert.equal(addCommand(pm, ['oxc-parser@1.2.3'], { exact: true }), want[pm.name], pm.name);
+		assert.equal(addCommand(pm, ['a', 'b']), pm.name === 'npm' ? 'npm i -D a b' : `${pm.name} add -D a b`, pm.name);
+	}
+});

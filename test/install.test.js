@@ -8,6 +8,7 @@ import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { OXC_PARSER } from '../lib/plan.js';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -143,20 +144,20 @@ test('--all installs lanes, the drift guard and the verify-owed hook', () => {
 	assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, '"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"');
 	// vitest present -> the drift guard is wired into pre-commit
 	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /drift-referents/);
-	// this fixture has vitest but NOT typescript as a dependency: breakpoints
-	// needs no `typescript` import and lands in the gate set; the three gates
-	// that `import ts from 'typescript'` must NOT, or they crash every push.
+	// this fixture has vitest but NOT oxc-parser as a dependency: breakpoints
+	// needs no parser and lands in the gate set; the three gates that import
+	// `oxc-parser` must NOT, or they stop every push as BROKEN.
 	const gates = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
-	assert.match(gates, /\bbreakpoints\b/, 'breakpoints needs no typescript import');
-	assert.doesNotMatch(gates, /\bmirrors\b/, 'no typescript dependency here');
-	assert.doesNotMatch(gates, /\btest-clones\b/, 'no typescript dependency here');
-	assert.doesNotMatch(gates, /\btype-laundering\b/, 'no typescript dependency here');
+	assert.match(gates, /\bbreakpoints\b/, 'breakpoints needs no parser');
+	assert.doesNotMatch(gates, /\bmirrors\b/, 'no oxc-parser dependency here');
+	assert.doesNotMatch(gates, /\btest-clones\b/, 'no oxc-parser dependency here');
+	assert.doesNotMatch(gates, /\btype-laundering\b/, 'no oxc-parser dependency here');
 	readFileSync(join(dir, 'scripts/check-breakpoints.mjs'), 'utf8');
 	readFileSync(join(dir, 'scripts/lib/repo-root.mjs'), 'utf8');
 });
 
-test('--with-drift with a typescript dependency adds mirrors, test-clones and type-laundering too', () => {
-	const dir = fixture({ devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0' } });
+test('--with-drift with an oxc-parser dependency adds mirrors, test-clones and type-laundering too', () => {
+	const dir = fixture({ devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER } });
 	run(dir, 'init', '--with-drift');
 	const gates = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
 	for (const name of ['breakpoints', 'mirrors', 'test-clones', 'type-laundering']) {

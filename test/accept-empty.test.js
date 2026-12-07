@@ -6,7 +6,7 @@
 // check-parked-items' `--accept-empty-board` is for a drained board: the reason is
 // required and is written into the allowlist's `note`.
 //
-// Run in a scratch git host with the payload scripts copied in and `typescript` lent
+// Run in a scratch git host with the payload scripts copied in and `oxc-parser` lent
 // from repo-gates' own node_modules; SKIPS when it is not installed.
 import './lib/home.js';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { borrow } from './lib/borrow.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { dir: MODULES, skip: SKIP } = borrow(['typescript/package.json']);
+const { dir: MODULES, skip: SKIP } = borrow(['oxc-parser/package.json']);
 const git = (cwd, ...a) =>
 	execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...a], { cwd, encoding: 'utf8' });
 
