@@ -14,8 +14,8 @@
 // In the double-quote/space style the host then ALSO runs the parsers that read
 // another installed file's SOURCE TEXT: see `readsFormattedSource`.
 //
-// The gates run against a fake `npx` as in fixtext.test.js: type-check and
-// e2e-discovery are the shim's answer, not a measurement.
+// The gates run against a fake `npx` as in fixtext.test.js: type-check is the
+// shim's answer, not a measurement. `npx playwright` goes to the real binary.
 import './lib/home.js';
 import { bdSkip } from './lib/bd.js';
 import assert from 'node:assert/strict';
@@ -86,7 +86,7 @@ function ensureTemplate() {
 		// scripts (the port, the configs the suppression scan lists, the
 		// browser-reach and temp-dir helpers).
 		writeFileSync(join(dir, 'vite.config.ts'), 'export default { server: { port: 5173 } };\n');
-		writeFileSync(join(dir, 'playwright.config.ts'), "export default { use: { baseURL: 'http://localhost:5173' } };\n");
+		writeFileSync(join(dir, 'playwright.config.ts'), "export default { testDir: 'tests/e2e', use: { baseURL: 'http://localhost:5173' } };\n");
 		writeFileSync(join(dir, 'vitest.config.ts'), 'export default {};\n');
 		mkdirSync(join(dir, 'src'));
 		writeFileSync(join(dir, 'src', 'main.ts'), 'export const x = 1;\n');
@@ -102,7 +102,8 @@ function ensureTemplate() {
 		}
 		shim = mkdtempSync(join(tmpdir(), 'repo-gates-biomeshim-'));
 		const f = join(shim, 'npx');
-		writeFileSync(f, `#!/bin/sh\necho "$*" >> '${join(shim, 'calls.log')}'\ncase "$*" in\n*"playwright test"*"--list"*) echo "Total: 0 tests in 0 files" ;;\nesac\nexit 0\n`);
+		// `npx playwright …` runs this checkout's real Playwright, so e2e-discovery reads a real JSON report.
+		writeFileSync(f, `#!/bin/sh\necho "$*" >> '${join(shim, 'calls.log')}'\ncase "$1" in\nplaywright) shift; exec '${join(NODE_MODULES, '.bin', 'playwright')}' "$@" ;;\nesac\nexit 0\n`);
 		chmodSync(f, 0o755);
 		template = dir;
 	}

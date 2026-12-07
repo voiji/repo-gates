@@ -141,8 +141,7 @@ The installer never edits `pnpm-workspace.yaml`. It prints the entry that you ad
 These are the open problems that a user can meet.
 
 - On some hosts, Vite prints a warning about its native configuration loader for `tests/drift-referents.vitest.config.ts`.
-- The `mirrors`, `test-clones` and `type-laundering` gates parse with `oxc-parser` 0.161.0, the version that their output is measured against. The installer leaves them out until the host has that version. Another version stops them as BROKEN.
-- The `e2e-discovery` gate looks for specs in `tests/e2e/*.spec.ts`. If your specs live elsewhere, set `E2E_SPEC_GLOB`.
+- The `mirrors`, `test-clones` and `type-laundering` gates parse with `oxc-parser` 0.161.0, the version that their output is measured against. The setup skill adds that version with the drift layer. Two cases stop it: the owner declines the parser, or the Node of the host is below `^20.19.0 || >=22.12.0`. A host without the parser gets these three gates left out. Another version stops them as BROKEN.
 - On npm hosts, the gates call tools with `npx <tool>`. In one run, `npx` resolved a different package than the host declares. This happened three times. It did not repeat in later calls, and the cause is unknown.
 - Some wording in the tailor step of the skill is false or incomplete. For example, some code snippets in it fail the `type-check` gate with error TS2835 (an import without a file extension). Read each snippet before you paste it.
 - Some in-place edits of host files do not keep the indentation of the file. Read the diff after the install.
@@ -271,6 +270,20 @@ The installer installs no receipts in three cases: lefthook is not a dependency,
 ### The e2e integrity gate: `scripts/e2e-integrity.sh`
 
 This script belongs to the lanes-e2e layer (`--with-lanes` with Playwright). It compares the set of spec files on disk with the set that Playwright lists. It does not test `count > 0`. One stray non-Playwright test in the spec directory killed discovery for a whole suite while every targeted run kept passing. The gate was dead, and nothing said so.
+
+Playwright itself says which files are the specs. The gate runs `playwright test --list --reporter=json` and reads the resolved `testDir`, `testMatch` and `testIgnore` of each project from the report. It walks each `testDir` the way Playwright does. It matches the files with the own matcher of Playwright, loaded from the installed Playwright of the host. The gate never reads the configuration as text. It compares files by path, not by file name.
+
+The gate runs Playwright from the directory of the configuration. It looks for `playwright-core` from that directory upward, as Node does. If it finds none, the message names each directory that it searched.
+
+These rules decide what the gate checks:
+
+- If `E2E_CONFIG` and `E2E_SPEC_GLOB` are not set and the repository root has no `playwright.config.*`, the gate has nothing to check. It passes and does not start Playwright.
+- If only `E2E_SPEC_GLOB` is set, the gate runs Playwright with its defaults.
+- If `E2E_CONFIG` names a file that does not exist, the gate fails.
+- If the report lacks those fields, or the Playwright of the host cannot give its matcher, the gate fails. It does not guess a set.
+- If the configuration sets no `testDir`, Playwright applies `.gitignore`. Otherwise it does not. The report cannot tell a missing `testDir` from `testDir: '.'`. Take a `testDir` that is the directory of the configuration, and a spec file that only `.gitignore` drops and Playwright does not list. The gate then fails and names `E2E_SPEC_GLOB`.
+
+`E2E_SPEC_GLOB=<glob>` names the set by hand and wins over the configuration. The gate runs as a row of `scripts/gates.sh` and reads no configuration file of its own, so the variable goes in that row: `"E2E_SPEC_GLOB='<dir>/*.spec.ts' bash scripts/e2e-integrity.sh"`.
 
 ### The e2e freshness set
 

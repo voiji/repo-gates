@@ -91,14 +91,14 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 /**
  * A directory holding a fake `npx` that records its arguments and succeeds.
  * Every command the installer derives through `npx` runs against it: `tsc`
- * (type-check), `playwright test --list` (e2e-discovery) and `lefthook install`.
- * Nothing the shim answers is a measurement of the host.
+ * (type-check) and `lefthook install`. Nothing the shim answers is a measurement
+ * of the host.
  */
 function installShim(bin, log) {
 	const f = join(bin, 'npx');
 	writeFileSync(
 		f,
-		`#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in\n*"playwright test"*"--list"*) echo "Total: 0 tests in 0 files" ;;\nesac\nexit 0\n`,
+		`#!/bin/sh\necho "$*" >> '${log}'\nexit 0\n`,
 	);
 	chmodSync(f, 0o755);
 }
@@ -202,17 +202,17 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	// Which rows ran for real and which against the shim:
 	//  - NOT RUN under --ci: e2e-freshness and board-sync (the two CI skips).
 	//  - SHIM (`npx`, recorded below): type-check is the shim's exit 0, so no tsc
-	//    ran; e2e-discovery runs the real scripts/e2e-integrity.sh, whose
-	//    `npx playwright test --list` the shim answers with an empty list.
-	//  - REAL: ci-skips, red-arms, hook-receipts, parked-items, review-undone,
-	//    lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
+	//    ran.
+	//  - REAL: e2e-discovery (scripts/e2e-integrity.sh finds no Playwright config
+	//    in this host, so it passes without calling npx at all), ci-skips,
+	//    red-arms, hook-receipts, parked-items, review-undone, lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
 	//    three that import oxc-parser use the real package), baseline-commits,
 	//    temp-dirs, and `test` (`npm run test`, a script that echoes). Most read
 	//    `skip`: a fresh install gives them nothing to measure, and say so.
 	//  - NOT COVERED: slop-check (no oxlint here), a Playwright browser, lefthook
 	//    itself (`npx lefthook install` hit the shim), and the hooks.
 	const calls = readFileSync(log, 'utf8').trim().split('\n').sort();
-	assert.deepEqual(calls.filter((c) => !/^lefthook /.test(c)), ['playwright test --list', 'tsc --noEmit']);
+	assert.deepEqual(calls.filter((c) => !/^lefthook /.test(c)), ['tsc --noEmit']);
 
 	// The ai layer: its hooks merged into the .claude/settings.json `bd init`
 	// wrote (bd's SessionStart hook kept), the four skills, and a process
