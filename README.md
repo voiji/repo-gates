@@ -548,6 +548,8 @@ This repository formats its own code with oxfmt. The configuration is in `.oxfmt
 
 The configuration leaves out `*.md` (Markdown), `payload/`, `skill/`, `test/fixtures/`, `test/parity/fixtures/` and `package-lock.json`. The installer copies `payload/` into hosts, and the `scripts/repo-gates-files.json` of a host holds a hash of each payload file. A reformat there makes a re-run name each changed file as older than the payload. The fixtures are test input, byte for byte.
 
+`.git-blame-ignore-revs` lists the commit that reformatted the tree. To make `git blame` skip it, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+
 ## The /setup-gates skill
 
 `skill/setup-gates/SKILL.md` is a skill that Claude Code and pi read. It drives this installer on a TypeScript repository on bun, pnpm, yarn or npm, chosen by lockfile. The repository need not be a web application. The skill refuses any other stack. "What is supported" above lists the hosts that it ran on.
