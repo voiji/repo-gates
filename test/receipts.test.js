@@ -22,8 +22,7 @@ const cleanEnv = () => {
 	delete env.PUBLISHED_REF;
 	return env;
 };
-const init = (cwd, { env = {}, args = [] } = {}) =>
-	spawnSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...cleanEnv(), ...env } });
+const init = (cwd, { env = {}, args = [] } = {}) => spawnSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...cleanEnv(), ...env } });
 const gate = (cwd) => {
 	const r = spawnSync(process.execPath, ['scripts/check-hook-receipts.mjs'], { cwd, encoding: 'utf8', env: cleanEnv() });
 	return { status: r.status, out: r.stdout + r.stderr };
@@ -154,10 +153,7 @@ test('a normal commit is receipted; --no-verify after the cutoff is red by name;
 test('a declared exception is honoured only once the commit is on the published ref', () => {
 	const { dir } = installed();
 	const bare = commitFile(dir, 'b.txt', 'made with hooks off', '--no-verify');
-	writeFileSync(
-		join(dir, EXCEPTIONS),
-		JSON.stringify({ maxEntries: 1, entries: [{ sha: bare, subject: 'made with hooks off', reason: 'published; rewriting it costs more than the gap' }] }),
-	);
+	writeFileSync(join(dir, EXCEPTIONS), JSON.stringify({ maxEntries: 1, entries: [{ sha: bare, subject: 'made with hooks off', reason: 'published; rewriting it costs more than the gap' }] }));
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-qm', 'declare the exception');
 
@@ -220,7 +216,7 @@ test('no cutoff at all: the gate neither fails history nor passes — it SKIPs a
 	}
 });
 
-test('scripts/gates.sh renders the gate\'s SKIP as a skip row, never as ok', () => {
+test("scripts/gates.sh renders the gate's SKIP as a skip row, never as ok", () => {
 	// No cutoff at all: installed, not committed.
 	const fresh = fixture();
 	assert.equal(init(fresh).status, 0);

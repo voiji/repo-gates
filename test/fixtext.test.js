@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { borrow } from './lib/borrow.js';
 import { bdEnv } from './lib/home.js';
+import { OXC_PARSER } from '../lib/plan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
@@ -69,9 +70,11 @@ test('every manifest prove row has its expectRed text in an assertion in a test 
 
 // ---------------------------------------------------------------------- (b) ---
 
-// typescript: mirrors, test-clones and type-laundering import it; vitest: the installed drift guard is a vitest file.
-const { dir: MODULES, skip: NO_MODULES } = borrow(['typescript/package.json', '.bin/vitest']);
+// typescript: the type-check gate runs its tsc; oxc-parser: mirrors, test-clones and type-laundering import it;
+// vitest: the installed drift guard is a vitest file.
+const { dir: MODULES, skip: NO_MODULES } = borrow(['typescript/package.json', 'oxc-parser/package.json', '.bin/vitest']);
 const TS_PKG = join(MODULES ?? '', 'typescript');
+const OXC_PKG = join(MODULES ?? '', 'oxc-parser');
 const VITEST = join(MODULES ?? '', '.bin', 'vitest');
 
 const cleanEnv = (extra = {}) => {
@@ -88,19 +91,16 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8',
 /**
  * A directory holding a fake `npx` that records its arguments and succeeds.
  * Every command the installer derives through `npx` runs against it: `tsc`
- * (type-check), `playwright test --list` (e2e-discovery) and `lefthook install`.
- * Nothing the shim answers is a measurement of the host.
+ * (type-check) and `lefthook install`. Nothing the shim answers is a measurement
+ * of the host.
  */
 function installShim(bin, log) {
 	const f = join(bin, 'npx');
-	writeFileSync(
-		f,
-		`#!/bin/sh\necho "$*" >> '${log}'\ncase "$*" in\n*"playwright test"*"--list"*) echo "Total: 0 tests in 0 files" ;;\nesac\nexit 0\n`,
-	);
+	writeFileSync(f, `#!/bin/sh\necho "$*" >> '${log}'\nexit 0\n`);
 	chmodSync(f, 0o755);
 }
 
-/** Gate names, in order, of an install of every layer on an npm host with bd, Playwright, vitest, typescript and lefthook. */
+/** Gate names, in order, of an install of every layer on an npm host with bd, Playwright, vitest, typescript, oxc-parser and lefthook. */
 const ALL_LAYER_GATES = [
 	'ci-skips',
 	'e2e-discovery',
@@ -129,7 +129,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 			name: 'fx',
 			version: '1.0.0',
 			scripts: { test: 'echo the-test-script-ran' },
-			devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', '@playwright/test': '^1.40.0', lefthook: '^1.0.0' },
+			devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER, '@playwright/test': '^1.40.0', lefthook: '^1.0.0' },
 		}),
 	);
 	writeFileSync(join(dir, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}\n');
@@ -145,10 +145,11 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 		git(dir, 'commit', '-q', '-m', 'bd init');
 	}
 
-	// The one real package: typescript, by symlink, so the three gates that
-	// `import ts from 'typescript'` run for real. Nothing else is borrowed.
+	// The two real packages, by symlink: typescript, so type-check runs for real, and
+	// oxc-parser, so the three gates that import it do. Nothing else is borrowed.
 	mkdirSync(join(dir, 'node_modules'));
 	symlinkSync(TS_PKG, join(dir, 'node_modules', 'typescript'));
+	symlinkSync(OXC_PKG, join(dir, 'node_modules', 'oxc-parser'));
 
 	const shim = mkdtempSync(join(tmpdir(), 'repo-gates-allshim-'));
 	const log = join(shim, 'calls.log');
@@ -198,17 +199,20 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	// Which rows ran for real and which against the shim:
 	//  - NOT RUN under --ci: e2e-freshness and board-sync (the two CI skips).
 	//  - SHIM (`npx`, recorded below): type-check is the shim's exit 0, so no tsc
-	//    ran; e2e-discovery runs the real scripts/e2e-integrity.sh, whose
-	//    `npx playwright test --list` the shim answers with an empty list.
-	//  - REAL: ci-skips, red-arms, hook-receipts, parked-items, review-undone,
-	//    lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
-	//    three that import typescript use the real package), baseline-commits,
+	//    ran.
+	//  - REAL: e2e-discovery (scripts/e2e-integrity.sh finds no Playwright config
+	//    in this host, so it passes without calling npx at all), ci-skips,
+	//    red-arms, hook-receipts, parked-items, review-undone, lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
+	//    three that import oxc-parser use the real package), baseline-commits,
 	//    temp-dirs, and `test` (`npm run test`, a script that echoes). Most read
 	//    `skip`: a fresh install gives them nothing to measure, and say so.
 	//  - NOT COVERED: slop-check (no oxlint here), a Playwright browser, lefthook
 	//    itself (`npx lefthook install` hit the shim), and the hooks.
 	const calls = readFileSync(log, 'utf8').trim().split('\n').sort();
-	assert.deepEqual(calls.filter((c) => !/^lefthook /.test(c)), ['playwright test --list', 'tsc --noEmit']);
+	assert.deepEqual(
+		calls.filter((c) => !/^lefthook /.test(c)),
+		['tsc --noEmit'],
+	);
 
 	// The ai layer: its hooks merged into the .claude/settings.json `bd init`
 	// wrote (bd's SessionStart hook kept), the four skills, and a process
@@ -216,10 +220,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 	const commands = (event) => settings.hooks[event].flatMap((g) => g.hooks.map((h) => h.command));
 	assert.deepEqual(commands('SessionStart'), ['bd prime --hook-json']);
-	assert.deepEqual(commands('PreToolUse'), [
-		'"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"',
-		'node "$CLAUDE_PROJECT_DIR/scripts/hooks/lane-first-guard.mjs"',
-	]);
+	assert.deepEqual(commands('PreToolUse'), ['"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"', 'node "$CLAUDE_PROJECT_DIR/scripts/hooks/lane-first-guard.mjs"']);
 	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances']) {
 		assert.ok(existsSync(join(dir, '.claude/skills', s, 'SKILL.md')), s);
 	}

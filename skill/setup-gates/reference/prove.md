@@ -84,9 +84,11 @@ the host's biome fixer, the drift guard and oxlint, and carries a `Hook-Receipt`
 a plant the hooks refuse is refused (the anti-slop plant is blocked by the
 pre-commit `slop` job, and the review-undone merge by the pre-merge-commit). The `slop`
 job is there only where the config loaded the anti-slop plugin when init ran, or after step 4
-added it by hand; on a host whose own oxlint config did not load the plugin, before step 4
-did that, the plant is COMMITTED with the hooks on (measured on npm and on pnpm hosts), so
-run this recipe after step 4, and if the `lefthook.yml` `pre-commit` block has no `slop:`
+added it by hand. Take a host whose own oxlint config did not load the plugin. There, before step 4
+merged the keys, the plant is COMMITTED with the hooks on (measured on npm and on pnpm hosts).
+After the keys are merged, the host's own `oxlint:` job can refuse it too, so a refusal
+alone does not prove the `slop` job. Run
+this recipe after step 4, and if the `lefthook.yml` `pre-commit` block has no `slop:`
 job, record `installed, unproven: no pre-commit slop job` for the hook and report the gate
 itself, which is proven by `gates`, not the hook. Let that happen
 where it proves the gate. Exactly one recipe needs an unhooked commit: the
@@ -195,6 +197,14 @@ Notes for the recipes that are not a plain gate run:
   at the same position (`NAMES=(browser-check …)`, and `"node scripts/check-browser.mjs"`
   as the first entry of `CMDS`), beside the planted script with the `@playwright/test`
   import. Reset by restoring `scripts/gates.sh` and removing the script.
+- `scripts/check-baseline-commits.mjs`: the plant seeds a baseline that the host has. Pick it
+  from the layers installed. With the drift layer, use
+  `node scripts/check-breakpoints.mjs --write --raise-baseline`. With the board layer, use
+  `node scripts/check-review-undone.mjs --write --raise-baseline`, which also seeds an
+  empty set. Any other baseline that the gate's inventory lists works with the `--write` of its
+  owning gate. On a branch, make one empty commit, seed, commit, then squash-merge the branch
+  into main. Green: run the same `--write` without `--raise-baseline` on main, commit, and
+  expect exit 0.
 - `tools/oxlint/anti-slop/index.ts` needs oxlint and `@oxlint/plugins` installed in
   the clone. Its message comes from oxlint, run by `<exec> oxlint`.
 - The gates whose reset state is `SKIP:` (measured nothing), and the variant each needs
@@ -214,7 +224,20 @@ Notes for the recipes that are not a plain gate run:
     real pre-merge-commit hook refuses that merge: that is the gate working; run the
     gate in the merge state, or on a commit made on main). Green: add
     `-> fixed: <path> "<text>"` to the bullet and expect `0 undisposed`; a reset
-    reads `SKIP`.
+    reads `SKIP`. The `<path>` must be a tracked file. The `<text>` must be at least 12
+    characters long, hold no double quote, and occur exactly once in that file
+    (`MIN_ANCHOR` in the script). A shorter or repeated text is refused, and the gate stays red.
+    The same floor holds for a `-> board:` phrase and a `-> dismissed:` reason.
+  - `scripts/check-parked-items.mjs`: an empty board reads `SKIP`. Run the `bd` commands
+    in the clone. First give the board one row that has a condition:
+    `bd create --title row --labels board --metadata '{"board.what":"a measured gap","board.default":"leave it","board.cost":"it stays","board.condition":"after:2099-01-01"}' --json`
+    (note the `id`). Then `node scripts/board-sync.mjs --write` and commit, then
+    `node scripts/check-parked-items.mjs --write --raise-baseline` and commit. Take that
+    commit as this recipe's start (expect `ok … 1 open board rows`). Plant:
+    `bd update <id> --metadata '{"board.condition":""}'`, then `board-sync.mjs --write` and
+    commit (red: `gained a row with NO CONDITION`). Green: set the condition back with the
+    same `bd update`, sync, commit, and expect `ok`. This is the inversion that
+    test/board.test.js runs.
   - `scripts/check-red-arms.mjs`: plant two tracked specs (`tests/e2e/*.spec.ts`, or the files the host's Playwright `testDir`/`testMatch` name) and a record
     for only one; empty `scripts/red-arm-allowlist.json`. Green: record the other
     spec's arm with `scripts/record-red-arm.mjs` under the lease (how:

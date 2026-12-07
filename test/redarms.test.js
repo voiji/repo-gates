@@ -26,7 +26,10 @@ const write = (cwd, rel, body) => {
 	mkdirSync(dirname(join(cwd, rel)), { recursive: true });
 	writeFileSync(join(cwd, rel), body);
 };
-const gateNames = (dir) => readFileSync(join(dir, 'scripts/gates.sh'), 'utf8').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
+const gateNames = (dir) =>
+	readFileSync(join(dir, 'scripts/gates.sh'), 'utf8')
+		.match(/^NAMES=\((.*)\)$/m)[1]
+		.split(' ');
 
 const made = [];
 after(() => {
@@ -79,10 +82,7 @@ function fakeNpx() {
 	const bin = mkdtempSync(join(tmpdir(), 'repo-gates-fakenpx-'));
 	made.push(bin);
 	const f = join(bin, 'npx');
-	writeFileSync(
-		f,
-		'#!/bin/sh\nif grep -q BROKEN src/title.ts; then echo "Error: title was empty"; echo "1 failed"; exit 1; fi\necho "1 passed"\nexit 0\n',
-	);
+	writeFileSync(f, '#!/bin/sh\nif grep -q BROKEN src/title.ts; then echo "Error: title was empty"; echo "1 failed"; exit 1; fi\necho "1 passed"\nexit 0\n');
 	chmodSync(f, 0o755);
 	return bin;
 }
@@ -186,7 +186,15 @@ test('record-red-arm refuses an arm that never went red, and writes nothing', ()
 
 test('red-arms refuses a hand-made entry whose failure text its own green arm prints, and a restore naming git checkout', () => {
 	const dir = fixture();
-	write(dir, 'docs/oracles/a.json', JSON.stringify(entry('a', 'tests/e2e/a.spec.ts', ASSERT_A, { green: { output: 'Error: title was empty', value: null }, mutation: { broke: 'x', restore: 'git checkout -- src/title.ts' } }), null, '\t'));
+	write(
+		dir,
+		'docs/oracles/a.json',
+		JSON.stringify(
+			entry('a', 'tests/e2e/a.spec.ts', ASSERT_A, { green: { output: 'Error: title was empty', value: null }, mutation: { broke: 'x', restore: 'git checkout -- src/title.ts' } }),
+			null,
+			'\t',
+		),
+	);
 	write(dir, 'docs/oracles/b.json', JSON.stringify(entry('b', 'tests/e2e/b.spec.ts', ASSERT_B), null, '\t'));
 	commit(dir, 'two oracles');
 	const red = run(dir, GATE);

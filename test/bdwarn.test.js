@@ -19,7 +19,8 @@ import { bdEnv } from './lib/home.js';
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'repo-gates.js');
 const { dir: MODULES, skip: NO_BORROW } = borrow(['lefthook/bin/index.js']);
 
-const WARNING = /repo-gates: bd is not on PATH\.\n {2}On this machine the pre-commit and pre-push checks did not run, so a push without a green gate stamp will not be refused here\.\n {2}Install bd or put it on PATH: brew install beads \(https:\/\/github\.com\/gastownhall\/beads\)\./;
+const WARNING =
+	/repo-gates: bd is not on PATH\.\n {2}On this machine the pre-commit and pre-push checks did not run, so a push without a green gate stamp will not be refused here\.\n {2}Install bd or put it on PATH: brew install beads \(https:\/\/github\.com\/gastownhall\/beads\)\./;
 const countWarnings = (text) => text.split('repo-gates: bd is not on PATH.').length - 1;
 
 /** bd writes under HOME: bdEnv keeps it out of the real one. */
@@ -97,7 +98,7 @@ test('bd-owned host, bd off PATH: a commit and a merge warn from the chain files
 	assert.equal(run(dir, 'git', ['commit', '-qm', 'main', '--no-verify'], e).status, 0);
 	const m = run(dir, 'git', ['merge', '--no-ff', '-m', 'merge side', 'side'], e);
 	assert.equal(m.status, 0, out(m));
-	assert.match(out(m), WARNING, 'pre-merge-commit is repo-gates\' own chain file and runs without bd');
+	assert.match(out(m), WARNING, "pre-merge-commit is repo-gates' own chain file and runs without bd");
 });
 
 test('bd-owned host, bd off PATH: scripts/gates.sh warns at the start and beside the stamp line, and exits by its gates', { skip: bdSkip(NO_BORROW) }, () => {
@@ -125,7 +126,7 @@ test('bd-owned host, bd off PATH: scripts/gates.sh warns at the start and beside
 	assert.equal(countWarnings(ns.stderr), 1);
 });
 
-test('the push itself still goes through without a stamp when bd is off PATH: the documented residual, the owner\'s ruling', { skip: bdSkip(NO_BORROW) }, () => {
+test("the push itself still goes through without a stamp when bd is off PATH: the documented residual, the owner's ruling", { skip: bdSkip(NO_BORROW) }, () => {
 	const dir = host('bd');
 	const remote = mkdtempSync(join(tmpdir(), 'repo-gates-bdwarn-remote-'));
 	git(remote, 'init', '-q', '--bare', '--initial-branch=trunk'); // HEAD not main, so `branch --list` has no `* ` marker
@@ -223,13 +224,13 @@ test('installer note, bd-owned host without the receipts gate (its own commit-ms
 	assert.doesNotMatch(note, /stamp|receipts/);
 });
 
-test('bd-owned host with bd\'s shims and no repo-gates chained job, bd off PATH: a commit prints the no-receipt message and no warning', { skip: bdSkip(NO_BORROW) }, () => {
+test("bd-owned host with bd's shims and no repo-gates chained job, bd off PATH: a commit prints the no-receipt message and no warning", { skip: bdSkip(NO_BORROW) }, () => {
 	const dir = host('bd');
 	for (const f of ['pre-commit.old', 'pre-push.old']) rmSync(join(dir, '.beads/hooks', f), { force: true });
 	const e = noBd();
 	touch(dir, 'a.txt');
 	const c = run(dir, 'git', ['commit', '-m', 'no chain'], e);
 	assert.equal(c.status, 0, out(c));
-	assert.match(out(c), /no Hook-Receipt is written\./, 'the receipt skip keeps its condition: bd\'s pre-commit shim');
+	assert.match(out(c), /no Hook-Receipt is written\./, "the receipt skip keeps its condition: bd's pre-commit shim");
 	assert.doesNotMatch(out(c), /bd is not on PATH\.\n/, 'no chained job exists, so nothing was skipped that the warning could name');
 });

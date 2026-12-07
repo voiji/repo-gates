@@ -68,7 +68,10 @@ function problems(text, ids) {
 
 /** The terms from a terms file's text: one per line, blank lines and `#` lines ignored. */
 function parseTerms(text) {
-	return text.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+	return text
+		.split('\n')
+		.map((l) => l.trim())
+		.filter((l) => l && !l.startsWith('#'));
 }
 
 /** The terms file to read: the one REPO_GATES_STRIP_TERMS names, else `.strip-terms` at the root when it exists, else null. */
@@ -106,7 +109,9 @@ function termProblems(file, text, terms) {
 function trackedText(t, { exempt = true, root = ROOT } = {}) {
 	let names;
 	try {
-		names = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\0').filter(Boolean);
+		names = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+			.split('\0')
+			.filter(Boolean);
 	} catch {
 		return t.skip('not a git checkout: no tracked files to scan');
 	}
@@ -114,7 +119,11 @@ function trackedText(t, { exempt = true, root = ROOT } = {}) {
 	for (const f of names) {
 		if (exempt && EXEMPT.test(f)) continue;
 		let text;
-		try { text = readFileSync(join(root, f), 'utf8'); } catch { continue; }
+		try {
+			text = readFileSync(join(root, f), 'utf8');
+		} catch {
+			continue;
+		}
 		if (text.includes('\0')) continue;
 		files.push([f, text]);
 	}
@@ -143,7 +152,16 @@ test('the check can go red: a planted id, a listed id, a local path and an addre
 });
 
 test('the check stays quiet on what is not an id or a path: a temp-directory prefix, a version, a host path, a word', () => {
-	for (const ok of ['mkdtempSync(join(tmpdir(), \'rg-ai-bd-\'))', 'rg-test-<pid>-*', 'pnpm@10.0.0', 'lefthook@2.1.12', 'a word that ends in home', 'import \'./lib/home.js\'', 'the organisation-chart', 'docs/reviews/ in the host']) {
+	for (const ok of [
+		"mkdtempSync(join(tmpdir(), 'rg-ai-bd-'))",
+		'rg-test-<pid>-*',
+		'pnpm@10.0.0',
+		'lefthook@2.1.12',
+		'a word that ends in home',
+		"import './lib/home.js'",
+		'the organisation-chart',
+		'docs/reviews/ in the host',
+	]) {
 		assert.deepEqual(problems(`${ok}\n`, new Set()), [], ok);
 	}
 });

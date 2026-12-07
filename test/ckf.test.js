@@ -51,14 +51,12 @@ test('pure: exclude absent -> TypeScript defaults + outDir + plugin, indent and 
 
 test('pure: exclude present -> only the plugin dir is appended; covered -> no write', () => {
 	assert.deepEqual(JSON.parse(excludePluginInTsconfig('{"exclude":["dist"]}').text).exclude, ['dist', PLUGIN]);
-	for (const e of [PLUGIN, `${PLUGIN}/**`, `./${PLUGIN}/`, 'tools', 'tools/oxlint/**'])
-		assert.equal(excludePluginInTsconfig(JSON.stringify({ exclude: [e] })).status, 'present', e);
+	for (const e of [PLUGIN, `${PLUGIN}/**`, `./${PLUGIN}/`, 'tools', 'tools/oxlint/**']) assert.equal(excludePluginInTsconfig(JSON.stringify({ exclude: [e] })).status, 'present', e);
 	assert.equal(excludePluginInTsconfig('{"exclude":["tools/other"]}').status, 'edit');
 });
 
 test('pure: comments, trailing commas, extends, a non-array exclude are never rewritten', () => {
-	for (const t of ['{\n // c\n "a": 1\n}', '{"a": 1,}', '{"extends":"@tsconfig/base"}', '{"exclude":"x"}', '[]'])
-		assert.equal(excludePluginInTsconfig(t).status, 'unsafe', t);
+	for (const t of ['{\n // c\n "a": 1\n}', '{"a": 1,}', '{"extends":"@tsconfig/base"}', '{"exclude":"x"}', '[]']) assert.equal(excludePluginInTsconfig(t).status, 'unsafe', t);
 });
 
 test('install: strict-JSON tsconfig is edited and the edit is reported', () => {
@@ -118,7 +116,9 @@ test('install: no plugin (no @oxlint/plugins) -> tsconfig untouched; no tsconfig
 const { dir: TSC, skip: NO_TSC } = borrow(['typescript/bin/tsc', '@oxlint/plugins/package.json']);
 
 test('real tsc: red before the edit, green after, on a scratch host with the plugin installed', { skip: NO_TSC }, () => {
-	const dir = fixture('{\n  "compilerOptions": {\n    "strict": true,\n    "noEmit": true,\n    "module": "esnext",\n    "moduleResolution": "bundler",\n    "target": "es2022",\n    "skipLibCheck": true,\n    "types": []\n  }\n}\n');
+	const dir = fixture(
+		'{\n  "compilerOptions": {\n    "strict": true,\n    "noEmit": true,\n    "module": "esnext",\n    "moduleResolution": "bundler",\n    "target": "es2022",\n    "skipLibCheck": true,\n    "types": []\n  }\n}\n',
+	);
 	mkdirSync(join(dir, 'node_modules'));
 	for (const p of ['typescript', '@oxlint']) {
 		mkdirSync(dirname(join(dir, 'node_modules', p)), { recursive: true });

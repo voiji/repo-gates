@@ -8,6 +8,7 @@ import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { OXC_PARSER } from '../lib/plan.js';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,15 +16,11 @@ import { test } from 'node:test';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'repo-gates.js');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
-const run = (cwd, ...args) =>
-	execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
+const run = (cwd, ...args) => execFileSync(process.execPath, [CLI, ...args], { cwd, encoding: 'utf8' });
 
 function fixture(pkg = {}, { lint = true } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2));
 	// Most real repos have a linter; the no-linter path is asserted separately.
 	if (lint) writeFileSync(join(dir, 'eslint.config.js'), 'export default [];\n');
 	git(dir, 'init', '-q');
@@ -56,18 +53,12 @@ test('the stamp fails closed: no stamp, then stamped, then HEAD moves', () => {
 	git(dir, 'commit', '-qm', 'gates');
 
 	// 1. No stamp yet -> refuse.
-	assert.throws(
-		() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }),
-		/no gate stamp/,
-	);
+	assert.throws(() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }), /no gate stamp/);
 
 	// 2. Run the gates -> they pass and stamp this commit.
 	const stamped = execFileSync('bash', ['scripts/gates.sh'], { cwd: dir, encoding: 'utf8' });
 	assert.match(stamped, /gates passed/);
-	assert.match(
-		execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, encoding: 'utf8' }),
-		/ok\./,
-	);
+	assert.match(execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, encoding: 'utf8' }), /ok\./);
 
 	// 3. HEAD moves -> the stamp no longer names it -> refuse. This is the
 	//    property; a version of this check that read the hook runner's stdin
@@ -75,10 +66,7 @@ test('the stamp fails closed: no stamp, then stamped, then HEAD moves', () => {
 	writeFileSync(join(dir, 'newfile.txt'), 'x');
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-qm', 'later');
-	assert.throws(
-		() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }),
-		/does not name HEAD/,
-	);
+	assert.throws(() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }), /does not name HEAD/);
 });
 
 test('gates refuse to stamp a dirty tree', () => {
@@ -93,10 +81,7 @@ test('gates refuse to stamp a dirty tree', () => {
 		() => execFileSync('bash', ['scripts/gates.sh'], { cwd: dir, stdio: 'pipe' }),
 		(e) => /tree is DIRTY — no stamp written/.test(e.stdout.toString()),
 	);
-	assert.throws(
-		() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }),
-		/no gate stamp/,
-	);
+	assert.throws(() => execFileSync('bash', ['scripts/check-gates.sh'], { cwd: dir, stdio: 'pipe' }), /no gate stamp/);
 });
 
 test('re-running is idempotent and does not stack a second process section', () => {
@@ -143,20 +128,20 @@ test('--all installs lanes, the drift guard and the verify-owed hook', () => {
 	assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, '"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"');
 	// vitest present -> the drift guard is wired into pre-commit
 	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /drift-referents/);
-	// this fixture has vitest but NOT typescript as a dependency: breakpoints
-	// needs no `typescript` import and lands in the gate set; the three gates
-	// that `import ts from 'typescript'` must NOT, or they crash every push.
+	// this fixture has vitest but NOT oxc-parser as a dependency: breakpoints
+	// needs no parser and lands in the gate set; the three gates that import
+	// `oxc-parser` must NOT, or they stop every push as BROKEN.
 	const gates = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
-	assert.match(gates, /\bbreakpoints\b/, 'breakpoints needs no typescript import');
-	assert.doesNotMatch(gates, /\bmirrors\b/, 'no typescript dependency here');
-	assert.doesNotMatch(gates, /\btest-clones\b/, 'no typescript dependency here');
-	assert.doesNotMatch(gates, /\btype-laundering\b/, 'no typescript dependency here');
+	assert.match(gates, /\bbreakpoints\b/, 'breakpoints needs no parser');
+	assert.doesNotMatch(gates, /\bmirrors\b/, 'no oxc-parser dependency here');
+	assert.doesNotMatch(gates, /\btest-clones\b/, 'no oxc-parser dependency here');
+	assert.doesNotMatch(gates, /\btype-laundering\b/, 'no oxc-parser dependency here');
 	readFileSync(join(dir, 'scripts/check-breakpoints.mjs'), 'utf8');
 	readFileSync(join(dir, 'scripts/lib/repo-root.mjs'), 'utf8');
 });
 
-test('--with-drift with a typescript dependency adds mirrors, test-clones and type-laundering too', () => {
-	const dir = fixture({ devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0' } });
+test('--with-drift with an oxc-parser dependency adds mirrors, test-clones and type-laundering too', () => {
+	const dir = fixture({ devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER } });
 	run(dir, 'init', '--with-drift');
 	const gates = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
 	for (const name of ['breakpoints', 'mirrors', 'test-clones', 'type-laundering']) {
@@ -218,13 +203,7 @@ const NO_LSOF = hasLsof ? false : 'no lsof: the lane port tests read the listene
 
 function fakeServer(port) {
 	const js = "require('net').createServer().listen(Number(process.env.E2E_PORT), '127.0.0.1'); setTimeout(() => {}, 60000)";
-	const pid = Number(
-		execFileSync(
-			'bash',
-			['-c', `E2E_PORT=${port} exec -a "fake-dev-server" node -e ${JSON.stringify(js)} >/dev/null 2>&1 & echo $!`],
-			{ encoding: 'utf8' },
-		).trim(),
-	);
+	const pid = Number(execFileSync('bash', ['-c', `E2E_PORT=${port} exec -a "fake-dev-server" node -e ${JSON.stringify(js)} >/dev/null 2>&1 & echo $!`], { encoding: 'utf8' }).trim());
 	for (let i = 0; i < 50; i++) {
 		try {
 			const held = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], {
@@ -326,10 +305,7 @@ test('a REFUSED rm does not kill the server — no side effects on a refusal pat
 
 	const pid = fakeServer(port);
 	execFileSync('sleep', ['0.5']);
-	assert.throws(
-		() => execFileSync('bash', ['scripts/lane.sh', 'rm', 'w'], { cwd: dir, stdio: 'pipe' }),
-		/uncommitted changes/,
-	);
+	assert.throws(() => execFileSync('bash', ['scripts/lane.sh', 'rm', 'w'], { cwd: dir, stdio: 'pipe' }), /uncommitted changes/);
 	assert.ok(alive(pid), 'the refusal left the running server alone');
 	process.kill(pid, 'SIGKILL');
 	execFileSync('bash', ['-c', `rm -rf ${JSON.stringify(laneDir)}`]);

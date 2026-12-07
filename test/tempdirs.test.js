@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
+import { OXC_PARSER } from '../lib/plan.js';
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'repo-gates.js');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -49,7 +50,10 @@ function fixture(devDependencies = {}) {
 	return dir;
 }
 
-const gateNames = (dir) => readFileSync(join(dir, 'scripts/gates.sh'), 'utf8').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
+const gateNames = (dir) =>
+	readFileSync(join(dir, 'scripts/gates.sh'), 'utf8')
+		.match(/^NAMES=\((.*)\)$/m)[1]
+		.split(' ');
 
 // ------------------------------------------------------------- temp-dirs ---
 
@@ -125,11 +129,7 @@ test('temp-dirs sees a co-located spec, a renamed import, and not prose or TMPDI
 	assert.match(red.out, /app\/feature\/save\.spec\.tsx\n\s+:1 /);
 	assert.match(red.out, /e2eTempDir\(prefix\)/);
 
-	write(
-		dir,
-		'app/feature/save.spec.tsx',
-		"// mkdtempSync(join(tmpdir(), 'x')) is what this used to do.\nexport const where = process.env.TMPDIR; // not tmpdir()\n",
-	);
+	write(dir, 'app/feature/save.spec.tsx', "// mkdtempSync(join(tmpdir(), 'x')) is what this used to do.\nexport const where = process.env.TMPDIR; // not tmpdir()\n");
 	// Application code is not a test file, so it may use the OS temp dir.
 	write(dir, 'app/feature/cache.ts', "import { tmpdir } from 'node:os';\nexport const cache = tmpdir();\n");
 	commit(dir, 'prose only');
@@ -249,14 +249,14 @@ test('baseline-commits is installed with the baselines it guards, and not withou
 	assert.ok(gateNames(drift).includes('baseline-commits'));
 	const gate = readFileSync(join(drift, 'scripts/check-baseline-commits.mjs'), 'utf8');
 	assert.doesNotMatch(gate, /@@/);
-	assert.match(gate, /npm run \$\{name\} --write/, 'the remediation speaks this repo\'s package manager');
+	assert.match(gate, /npm run \$\{name\} --write/, "the remediation speaks this repo's package manager");
 	// A later run with no flag still sees the baselines the first one shipped.
 	commit(drift, 'install');
 	assert.match(init(drift, '--dry-run'), /baseline-commits\s+node scripts\/check-baseline-commits\.mjs/);
 });
 
 test('baseline-commits exits 0 on a fresh install into a repo with earlier history, and SKIPs: every field is unseeded', () => {
-	const dir = fixture({ typescript: '^5.0.0' });
+	const dir = fixture({ typescript: '^5.0.0', 'oxc-parser': OXC_PARSER });
 	init(dir, '--with-drift');
 	commit(dir, 'install');
 	const r = node(dir, 'scripts/check-baseline-commits.mjs');
@@ -269,7 +269,7 @@ test('baseline-commits exits 0 on a fresh install into a repo with earlier histo
 });
 
 test('baseline-commits inversion: a stamp dissolved by a squash merge is red, a re-stamp on the merged tree is green', () => {
-	const dir = fixture({ typescript: '^5.0.0' });
+	const dir = fixture({ typescript: '^5.0.0', 'oxc-parser': OXC_PARSER });
 	init(dir, '--with-drift');
 	commit(dir, 'install');
 

@@ -13,7 +13,7 @@ RUNS the tool or reads the version it reports, and a bare `ls` is not a check. A
 | `node -e 'for (const n of ["oxlint","@oxlint/plugins"]) console.log(n, JSON.parse(require("fs").readFileSync("node_modules/" + n + "/package.json", "utf8")).version)'` | two lines, the same version | core: the anti-slop plugin (two versions, or a missing one, make oxlint refuse it) | `detected.oxlint` |
 | `node_modules/.bin/biome --version` | `Version: <v>` | core: the `biome-check` gate, the pre-commit fixer and the one-time format of step 3 | `detected.biome` |
 | `node_modules/.bin/tsc --version` | `Version <v>` | core: `type-check` | `detected.typescriptPackage` |
-| `node -p 'JSON.parse(require("fs").readFileSync("node_modules/typescript/package.json", "utf8")).version'` | a version; its MAJOR is read, see below | the mirrors, test-clones and type-laundering gates (not a STOP) | `detected.typescriptPackage` |
+| `node -e 'try { console.log(JSON.parse(require("fs").readFileSync("node_modules/oxc-parser/package.json", "utf8")).version) } catch { console.log("oxc-parser not installed") }'` | `0.161.<n>`, or `oxc-parser not installed` | the mirrors, test-clones and type-laundering gates (not a STOP) | `layers.drift.on` |
 | `node -e 'for (const n of ["@types/node","bun-types","@types/bun"]) { try { console.log("node types", n, JSON.parse(require("fs").readFileSync("node_modules/" + n + "/package.json", "utf8")).version); process.exit(0) } catch {} } console.log("node types MISSING"); process.exit(1)'` | `node types <name> <v>` | `type-check`, from the install commit on (STOP, see below) | `detected.typescript` |
 | `node_modules/.bin/vitest --version` | `vitest/<v> …` | core: the drift guard and the unit temp-dir helper | `detected.vitest` |
 | `node_modules/.bin/playwright --version` | `Version <v>` | lanes-e2e: the e2e gates, the sweep that seeds `e2e-freshness`, red-arm recording | `detected.playwright` |
@@ -53,12 +53,18 @@ bun, pnpm and yarn. It adds `--force` when core.hooksPath is already set to git'
 default hooks directory, or when lefthook already owns every hook in a custom hooks
 path. It does this only where bd does not own the hooks path.
 
-**typescript's major.** The mirrors, test-clones and type-laundering gates call the
-JS compiler API (`ts.createPrinter`), which TypeScript 7 does not have. With a
-`typescript` below 7 they install. With 7 or newer the installer leaves those three
-gates out and prints a note naming them and the reason. That is NOT a STOP: proceed,
-write the three as `not installed: typescript <v> has no JS compiler API` in the plan
-and the receipt, and tell the owner that a typescript below 7 brings them back.
+**oxc-parser's version.** The mirrors, test-clones and type-laundering gates parse with
+`oxc-parser` 0.161.0, the version their output is measured against, and need no
+`typescript` package, so TypeScript 7 keeps them. Without that version the installer
+leaves those three gates out, prints a note naming them and the reason, and adds the
+`oxc-parser` row to `missingPackages`. That is NOT a STOP: the row goes to the step 2
+table. Inferred mode answers it `install` when the drift layer is on. If the owner answers
+`skip`, write the three as `not installed: no oxc-parser 0.161.0` in the plan and the receipt.
+The parser supports Node `^20.19.0 || >=22.12.0`, which is narrower than the `>=18` of
+repo-gates. The Node judged is the host's pin (`.nvmrc`, `.node-version`, `.tool-versions`,
+`volta.node`, `engines.node`, the first found), else the Node that runs the installer. On an
+older Node, inferred mode answers `skip` and the installer prints a note. A pin that is a range
+or an alias cannot be judged: inferred mode answers `install` and the installer prints a note.
 
 **Node types.** The installed `tests/**/*.ts` helpers import `node:fs`, `node:os` and
 `node:path`, so `type-check` is red at the install commit on a host whose typescript

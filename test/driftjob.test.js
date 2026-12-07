@@ -98,14 +98,21 @@ test('init --with-drift --dry-run on a plain vitest host lists the guard and its
 	put(dir, 'package.json', JSON.stringify({ name: 'fx', scripts: { test: 'vitest run' }, devDependencies: { vitest: '^5' } }));
 	const r = init(dir, '--dry-run');
 	assert.equal(r.status, 0, r.stderr);
-	const wrote = r.stdout.split('\n').filter((l) => /^ {4}\+ /.test(l)).map((l) => l.slice(6));
-	// Main writes 16 files for this host with --with-drift; the run config is the one file added.
-	assert.equal(wrote.length, 17, wrote.join('\n'));
-	assert.deepEqual(wrote.filter((f) => f.startsWith('tests/drift-')), DRIFT_FILES);
+	const wrote = r.stdout
+		.split('\n')
+		.filter((l) => /^ {4}\+ /.test(l))
+		.map((l) => l.slice(6));
+	// 16 files for this host with --with-drift, the run config, and the record of what was installed.
+	assert.equal(wrote.length, 18, wrote.join('\n'));
+	assert.equal(wrote.at(-1), 'scripts/repo-gates-files.json');
+	assert.deepEqual(
+		wrote.filter((f) => f.startsWith('tests/drift-')),
+		DRIFT_FILES,
+	);
 	assert.equal(wrote.indexOf(DRIFT_FILES[1]), wrote.indexOf(DRIFT_FILES[0]) + 1);
 });
 
-test('init --with-drift says where the guard runs: the pre-commit job always, the host\'s test gate only if its include reaches tests/', () => {
+test("init --with-drift says where the guard runs: the pre-commit job always, the host's test gate only if its include reaches tests/", () => {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-driftjob-note-'));
 	git(dir, 'init', '-q');
 	put(dir, 'package.json', JSON.stringify({ name: 'fx', scripts: { test: 'vitest run' }, devDependencies: { vitest: '^5' } }));
@@ -123,5 +130,5 @@ test('a re-run over a lefthook.yml holding the old drift job line names the line
 	const r = init(dir);
 	assert.equal(r.status, 0, r.stderr);
 	assert.match(r.stdout, /npx vitest run --config tests\/drift-referents\.vitest\.config\.ts --silent/);
-	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /run: npx vitest run tests\/drift-referents\.test\.ts --silent/, 'the host\'s own block is left as it was');
+	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /run: npx vitest run tests\/drift-referents\.test\.ts --silent/, "the host's own block is left as it was");
 });

@@ -53,7 +53,11 @@ test('B1: a bun host gets plain bunx in every derived command, never `bunx --bun
 	});
 	const out = install(dir, '--all');
 	const hits = walk(dir).filter((f) => /bunx --bun|\bbun --bun\b/.test(readFileSync(f, 'utf8')));
-	assert.deepEqual(hits.map((f) => f.slice(dir.length)), [], 'no installed file may force the Bun runtime');
+	assert.deepEqual(
+		hits.map((f) => f.slice(dir.length)),
+		[],
+		'no installed file may force the Bun runtime',
+	);
 	assert.doesNotMatch(out, /--bun/);
 	assert.match(read(dir, 'scripts/gates.sh'), /"bunx biome check"/);
 	assert.match(read(dir, 'lefthook.yml'), /run: bunx vitest run --config tests\/drift-referents\.vitest\.config\.ts --silent/);
@@ -72,57 +76,293 @@ const THREE_FILES = [
 	'scripts/type-laundering-allowlist.json',
 ];
 const gateNames = (dir) => /^NAMES=\((.*)\)$/m.exec(read(dir, 'scripts/gates.sh'))[1].split(' ');
-/** A `typescript` package in node_modules: only its version and whether it has the compiler API. */
-function fakeTypescript(dir, version, api) {
-	const p = join(dir, 'node_modules', 'typescript');
+/** A package in node_modules that is only its package.json and an index: what detection reads, not what a gate can run. */
+function fakePackage(dir, name, version, index = 'module.exports = {};\n') {
+	const p = join(dir, 'node_modules', name);
 	mkdirSync(p, { recursive: true });
-	writeFileSync(join(p, 'package.json'), JSON.stringify({ name: 'typescript', version, main: 'index.js' }));
-	writeFileSync(join(p, 'index.js'), api ? 'module.exports = { version: "' + version + '", createPrinter() { return {}; } };\n' : `module.exports = { version: "${version}" };\n`);
+	writeFileSync(join(p, 'package.json'), JSON.stringify({ name, version, main: 'index.js' }));
+	writeFileSync(join(p, 'index.js'), index);
 }
-const tsHost = (range, installed) => {
-	const dir = host({ pkg: { devDependencies: { typescript: range } }, files: { 'tsconfig.json': '{}\n', '.gitignore': 'node_modules\n' } });
-	if (installed) fakeTypescript(dir, installed, Number.parseInt(installed, 10) < 7);
+/** A TypeScript 7 as the native compiler ships it: the main entry has no JS compiler API (measured at 7.0.2: 2 keys). */
+const TS7_INDEX = 'module.exports = { version: "7.0.2" };\n';
+const tsHost = (devDependencies, installed = {}) => {
+	const dir = host({ pkg: { devDependencies }, files: { 'tsconfig.json': '{}\n', '.gitignore': 'node_modules\n' } });
+	for (const [name, version] of Object.entries(installed)) fakePackage(dir, name, version, name === 'typescript' && version.startsWith('7') ? TS7_INDEX : undefined);
 	return dir;
 };
 
 test('B3: the largest major a typescript range can resolve to', () => {
-	const rows = { '^5.9.3': 5, '~6.0': 6, '<7': 6, '>=5 <7': 6, '5.x': 5, '5.0 - 6.9': 6, '^5 || ^6': 6, '^7': 7, '7.0.2': 7, '^5 || ^7': 7, latest: Infinity, '*': Infinity, '>=5': Infinity, next: Infinity, '': Infinity, 'npm:typescript@7': 7, 'npm:@typescript/typescript6': 6 };
+	const rows = {
+		'^5.9.3': 5,
+		'~6.0': 6,
+		'<7': 6,
+		'>=5 <7': 6,
+		'5.x': 5,
+		'5.0 - 6.9': 6,
+		'^5 || ^6': 6,
+		'^7': 7,
+		'7.0.2': 7,
+		'^5 || ^7': 7,
+		latest: Infinity,
+		'*': Infinity,
+		'>=5': Infinity,
+		next: Infinity,
+		'': Infinity,
+		'npm:typescript@7': 7,
+		'npm:@typescript/typescript6': 6,
+	};
 	for (const [range, want] of Object.entries(rows)) assert.equal(maxMajorOf(range), want, range);
 });
 
-for (const [name, range, installed, on] of [
-	['declared ^5.9.3, no node_modules', '^5.9.3', null, true],
-	['declared ^7, no node_modules', '^7', null, false],
-	['declared latest, no node_modules', 'latest', null, false],
-	['declared >=5, no node_modules', '>=5', null, false],
-	['installed 7.0.2 (declared ^5)', '^5.9.3', '7.0.2', false],
-	['installed 5.9.3 (declared ^7)', '^7', '5.9.3', true],
-	['installed 6.0.3 (declared latest)', 'latest', '6.0.3', true],
+const PIN = JSON.parse(read(ROOT, 'package.json')).devDependencies['oxc-parser'];
+const { dir: OXC_MODULES, skip: NO_OXC } = borrow(['oxc-parser/package.json']);
+for (const [name, devDependencies, installed, on] of [
+	['typescript ^5.9.3, no oxc-parser', { typescript: '^5.9.3' }, {}, false],
+	['typescript ^7, oxc-parser declared at the pin, nothing installed', { typescript: '^7', 'oxc-parser': PIN }, {}, true],
+	['typescript ^7, oxc-parser declared ^ the pin, nothing installed', { typescript: '^7', 'oxc-parser': `^${PIN}` }, {}, true],
+	['typescript 7.0.2 and oxc-parser at the pin installed', { typescript: '^7', 'oxc-parser': PIN }, { typescript: '7.0.2', 'oxc-parser': PIN }, true],
+	['oxc-parser installed with nothing declared (hoisted)', { typescript: '^7' }, { 'oxc-parser': PIN }, true],
+	['oxc-parser declared at the pin, another minor installed', { typescript: '^7', 'oxc-parser': PIN }, { 'oxc-parser': '0.150.0' }, false],
+	['oxc-parser declared latest, nothing installed', { typescript: '^7', 'oxc-parser': 'latest' }, {}, false],
+	['oxc-parser declared ^0.160.0, nothing installed', { typescript: '^7', 'oxc-parser': '^0.160.0' }, {}, false],
 ]) {
-	test(`B3: ${name} -> the three typescript-API gates are ${on ? 'installed' : 'left out, with one note'}`, () => {
-		const dir = tsHost(range, installed);
+	test(`B3: ${name} -> the three parser gates are ${on ? 'installed' : 'left out, with one note'}`, () => {
+		const dir = tsHost(devDependencies, installed);
 		const out = install(dir, '--with-drift');
 		const names = gateNames(dir);
 		for (const g of THREE) assert.equal(names.includes(g), on, `${g} in ${names.join(' ')}`);
-		assert.ok(names.includes('breakpoints'), 'breakpoints needs no typescript and stays');
+		assert.ok(names.includes('breakpoints'), 'breakpoints needs no parser and stays');
 		for (const f of THREE_FILES) assert.equal(existsSync(join(dir, f)), on, f);
 		const notes = out.split('\n').filter((l) => /mirrors \/ test-clones \/ type-laundering/.test(l));
 		assert.equal(notes.length, on ? 0 : 1, out);
-		if (!on) assert.match(out, /TypeScript 7 is the native compiler[\s\S]*typescript is below 7/);
-		if (!on) assert.doesNotMatch(out, /typescript6/);
+		if (!on) assert.match(out, new RegExp(`parse with\\n\\s+\`oxc-parser\` ${PIN.replaceAll('.', '\\.')}, the version they are measured against`));
+		assert.doesNotMatch(out, /typescript@6|TypeScript 7|compiler API/);
 	});
 }
 
-test('B3: ts-decls fails with a BROKEN message naming the cause when typescript lost its API after install', () => {
-	const dir = tsHost('^5.9.3', '5.9.3');
-	install(dir, '--with-drift');
-	fakeTypescript(dir, '7.0.2', false);
-	for (const script of ['check-mirrors', 'check-test-clones', 'check-type-laundering']) {
-		const r = spawnSync(process.execPath, [`scripts/${script}.mjs`], { cwd: dir, encoding: 'utf8' });
-		assert.equal(r.status, 1, `${script}: ${r.stdout}${r.stderr}`);
-		assert.match(r.stderr, /BROKEN {2}the installed `typescript` \(7\.0\.2\) exposes no JS compiler API/, script);
-		assert.doesNotMatch(r.stderr, /TypeError/, script);
+test('B3: ts-decls is measured against the oxc-parser version repo-gates pins', () => {
+	assert.match(read(ROOT, 'payload/scripts/lib/ts-decls.mjs'), new RegExp(`^export const OXC_PARSER = '${PIN.replaceAll('.', '\\.')}';$`, 'm'));
+	assert.match(PIN, /^\d+\.\d+\.\d+$/, 'an exact version, not a range');
+});
+
+test("B3: the Node floor of the parser gates is oxc-parser's own engines range, and a Node outside it gets one note", async () => {
+	const { OXC_PARSER_NODE, nodeIn, parserNodeFor, parserNodeNote } = await import('../lib/plan.js');
+	const { dir, skip } = borrow(['oxc-parser/package.json']);
+	if (!skip) assert.equal(OXC_PARSER_NODE, JSON.parse(read(dir, 'oxc-parser/package.json')).engines.node);
+	// An empty directory pins no Node, so the installer's Node (passed in) decides.
+	const bare = mkdtempSync(join(tmpdir(), 'rg-nopin-'));
+	const note = (v) => parserNodeNote(parserNodeFor(bare, {}, v));
+	for (const [v, inRange] of [
+		['18.20.4', false],
+		['20.18.9', false],
+		['20.19.0', true],
+		['21.7.0', false],
+		['22.11.0', false],
+		['22.12.0', true],
+		['24.22.1', true],
+	]) {
+		assert.equal(nodeIn(OXC_PARSER_NODE, v), inRange, v);
+		assert.equal(note(v) === null, inRange, v);
 	}
+	assert.match(note('18.20.4'), /Node 18\.20\.4/);
+	assert.ok(note('18.20.4').includes(OXC_PARSER_NODE));
+	// The Node note says what Node it judged and nothing about the setup skill: the note on the left-out gates says that, once.
+	assert.doesNotMatch(note('18.20.4'), /setup skill/);
+	assert.match(read(ROOT, 'README.md'), new RegExp(`Node \`${OXC_PARSER_NODE.replace(/[|^.]/g, '\\$&')}\``), 'the README states the floor');
+});
+
+test('the README upgrade note says what the parity run compared and which files read differently', () => {
+	const note = read(ROOT, 'README.md').replace(/\s+/g, ' ');
+	assert.match(note, /compared, for each declaration, the printed body text and its hash/);
+	for (const differs of ['an enum member with a numeric name', '`a?.b = 1`', 'a regular expression with a repeated flag', 'A legacy octal literal (`010`) stopped them before and is now read']) {
+		assert.ok(note.includes(differs), differs);
+	}
+});
+
+test('B3: ts-decls stops as BROKEN, with no stack trace, when oxc-parser is another minor or does not load', () => {
+	const dir = tsHost({ typescript: '^7', 'oxc-parser': PIN }, { typescript: '7.0.2' });
+	install(dir, '--with-drift');
+	const run = (script) => spawnSync(process.execPath, [`scripts/${script}.mjs`], { cwd: dir, encoding: 'utf8' });
+	fakePackage(dir, 'oxc-parser', '0.170.0');
+	for (const script of ['check-mirrors', 'check-test-clones', 'check-type-laundering']) {
+		const r = run(script);
+		assert.equal(r.status, 1, `${script}: ${r.stdout}${r.stderr}`);
+		assert.match(r.stderr, /BROKEN {2}the installed `oxc-parser` is 0\.170\.0/, script);
+		assert.doesNotMatch(r.stderr, /TypeError|at file:/, script);
+	}
+	fakePackage(dir, 'oxc-parser', PIN, 'throw new Error("no native binding for this platform");\n');
+	writeFileSync(join(dir, 'node_modules/oxc-parser/package.json'), JSON.stringify({ name: 'oxc-parser', version: PIN, main: 'index.js', exports: { '.': './index.js', './*': './*' } }));
+	for (const script of ['check-mirrors', 'check-test-clones', 'check-type-laundering']) {
+		const r = run(script);
+		assert.equal(r.status, 1, `${script}: ${r.stdout}${r.stderr}`);
+		assert.match(r.stderr, /BROKEN {2}the `oxc-parser` package does not load \(no native binding for this platform\)/, script);
+	}
+});
+
+test('B3: a re-run without oxc-parser keeps the rows of the parser gates an earlier install left on disk', () => {
+	const dir = tsHost({ typescript: '^5.9.3', 'oxc-parser': PIN });
+	install(dir, '--with-drift');
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'install');
+	// The parser goes (or the host upgrades from a payload that parsed with typescript), and gates.sh is rewritten.
+	const pkg = JSON.parse(read(dir, 'package.json'));
+	delete pkg.devDependencies['oxc-parser'];
+	writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2));
+	rmSync(join(dir, 'scripts/check-type-laundering.mjs'));
+	git(dir, 'commit', '-qam', 'drop the parser and one gate');
+	const out = install(dir, '--with-drift', '--force');
+	const names = gateNames(dir);
+	assert.deepEqual(
+		THREE.filter((g) => names.includes(g)),
+		['mirrors', 'test-clones'],
+		names.join(' '),
+	);
+	assert.match(out, /mirrors \/ test-clones: kept from an earlier install, with their gate rows/);
+	assert.match(out, /type-laundering were NOT installed: they parse with/);
+	const r = spawnSync(process.execPath, ['scripts/check-ci-skips.mjs'], { cwd: dir, encoding: 'utf8' });
+	assert.equal(r.status, 0, `a kept check-*.mjs with no row is what ci-skips refuses: ${r.stdout}${r.stderr}`);
+});
+
+// The drift files of the last payload whose three parser gates imported `typescript`, verbatim: what an upgrade finds.
+const OLD_DRIFT = join(ROOT, 'test/fixtures/drift-typescript');
+const OLD_DRIFT_FILES = ['check-mirrors', 'check-test-clones', 'check-type-laundering', 'lib/ts-decls'];
+function oldDrift(dir, files = OLD_DRIFT_FILES) {
+	for (const f of files) {
+		mkdirSync(dirname(join(dir, 'scripts', `${f}.mjs`)), { recursive: true });
+		writeFileSync(join(dir, 'scripts', `${f}.mjs`), read(OLD_DRIFT, `${f}.mjs`));
+	}
+}
+const planOf = (cwd, ...a) => JSON.parse(spawnSync(process.execPath, [CLI, 'init', '--plan-json', ...a], { cwd, encoding: 'utf8' }).stdout);
+
+test('B3: on a TypeScript 7 host without oxc-parser, kept typescript-based gates are named as failing now, with the fix, and the parser row leaves them', () => {
+	const dir = tsHost({ typescript: '^7' }, { typescript: '7.0.2' });
+	oldDrift(dir);
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'an install from the payload before the parser');
+	const row = planOf(dir, '--with-drift').missingPackages.find((m) => m.id === 'oxc-parser');
+	assert.deepEqual(row.leaves, THREE);
+	const out = install(dir, '--with-drift');
+	const note = /mirrors \/ test-clones \/ type-laundering: kept from an earlier install[\s\S]*?(?=\n\S|\n {2}\S|$)/.exec(out)?.[0];
+	assert.ok(note, out);
+	assert.match(note, /fail now/);
+	assert.match(note, /no JS compiler API/);
+	assert.ok(note.includes(row.command), `the fix names the row's command: ${note}`);
+	assert.match(note, /--refresh scripts\/lib\/ts-decls\.mjs/);
+});
+
+test('B3: on a TypeScript 6 host the same kept typescript-based gates still run: the note does not say they fail, and the row leaves none of them', () => {
+	const dir = tsHost({ typescript: '^5.9.3' }, { typescript: '5.9.3' });
+	oldDrift(dir);
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'an install from the payload before the parser');
+	assert.deepEqual(planOf(dir, '--with-drift').missingPackages.find((m) => m.id === 'oxc-parser').leaves, []);
+	const out = install(dir, '--with-drift');
+	assert.match(out, /mirrors \/ test-clones \/ type-laundering: kept from an earlier install/);
+	assert.doesNotMatch(out, /fail now/);
+});
+
+const PARSER_UNIT = ['scripts/lib/ts-decls.mjs', 'scripts/check-mirrors.mjs', 'scripts/check-test-clones.mjs', 'scripts/check-type-laundering.mjs'];
+const RECORD_FILE = 'scripts/repo-gates-files.json';
+
+test('B3: ts-decls and the three parser checks are one unit: the stale note names one command, and --refresh of one refreshes all four', () => {
+	const dir = tsHost({ typescript: '^5.9.3', 'oxc-parser': PIN });
+	install(dir, '--with-drift');
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'install');
+	oldDrift(dir);
+	const rec = JSON.parse(read(dir, RECORD_FILE));
+	for (const f of PARSER_UNIT) rec.files[f] = '000000000000';
+	writeFileSync(join(dir, RECORD_FILE), JSON.stringify(rec, null, '\t'));
+	git(dir, 'commit', '-qam', 'an install from the payload before the parser');
+	const out = install(dir, '--with-drift');
+	for (const f of PARSER_UNIT) assert.ok(out.includes(`      ${f}\n`), `${f} named as older:\n${out}`);
+	assert.match(out, /one unit[\s\S]*?`--refresh scripts\/lib\/ts-decls\.mjs`/);
+	install(dir, '--with-drift', '--refresh', 'scripts/check-mirrors.mjs');
+	for (const f of PARSER_UNIT) assert.equal(read(dir, f), read(ROOT, `payload/${f}`), `${f} refreshed with the one asked for`);
+	assert.doesNotMatch(install(dir, '--with-drift'), /older than this repo-gates payload/);
+});
+
+// Each check of one version with the library of the other: never a pass, never a raw stack, always the fix.
+for (const g of THREE) {
+	for (const [which, old] of [
+		[`a new check-${g} with the old ts-decls`, ['lib/ts-decls']],
+		[`the old check-${g} with the new ts-decls`, [`check-${g}`]],
+	]) {
+		test(`B3: ${which} stops as BROKEN and names the refresh`, { skip: NO_OXC }, () => {
+			const dir = tsHost({ typescript: '^5.9.3', 'oxc-parser': PIN });
+			mkdirSync(join(dir, 'node_modules'), { recursive: true });
+			for (const name of ['oxc-parser', 'typescript']) symlinkSync(join(OXC_MODULES, name), join(dir, 'node_modules', name));
+			mkdirSync(join(dir, 'src'));
+			writeFileSync(join(dir, 'src/client.ts'), 'export type Client = { get(): string };\n');
+			writeFileSync(join(dir, 'src/a.test.ts'), "import type { Client } from './client';\nexport const c = {} as unknown as Client;\n");
+			install(dir, '--with-drift');
+			oldDrift(dir, old);
+			git(dir, 'add', '-A');
+			git(dir, 'commit', '-qm', 'a partial refresh');
+			const r = spawnSync(process.execPath, [`scripts/check-${g}.mjs`], { cwd: dir, encoding: 'utf8' });
+			const out = `${r.stdout}${r.stderr}`;
+			assert.equal(r.status, 1, out);
+			assert.match(out, /BROKEN/, out);
+			assert.match(out, /--refresh scripts\/lib\/ts-decls\.mjs/, out);
+			assert.doesNotMatch(out, /SyntaxError|TypeError|\n\s+at /, out);
+		});
+	}
+}
+
+test('B3: the three checks load ts-decls with one function, byte for byte the same in each', () => {
+	const fn = (g) => /\nasync function loadTsDecls\(\) \{\n[\s\S]*?\n\}\n/.exec(read(ROOT, `payload/scripts/check-${g}.mjs`))?.[0];
+	assert.ok(fn('mirrors'), 'check-mirrors has loadTsDecls');
+	for (const g of THREE) assert.equal(fn(g), fn('mirrors'), g);
+	const version = /^export const TS_DECLS_VERSION = (\d+);$/m.exec(read(ROOT, 'payload/scripts/lib/ts-decls.mjs'))?.[1];
+	assert.ok(version, 'ts-decls exports its version');
+	assert.ok(fn('mirrors').includes(`!== ${version})`), 'the checks ask for that version');
+});
+
+test('B3: a TypeScript 7 host that adds oxc-parser gets the three on a plain re-run, rows added to the kept gates.sh', () => {
+	const dir = tsHost({ typescript: '^7' }, { typescript: '7.0.2' });
+	install(dir, '--with-drift');
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'install');
+	const pkg = JSON.parse(read(dir, 'package.json'));
+	pkg.devDependencies['oxc-parser'] = PIN;
+	writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg, null, 2));
+	git(dir, 'commit', '-qam', 'add the parser');
+	install(dir, '--with-drift');
+	const names = gateNames(dir);
+	for (const g of THREE) assert.ok(names.includes(g), `${g} in ${names.join(' ')}`);
+	for (const f of THREE_FILES) assert.ok(existsSync(join(dir, f)), f);
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'the parser gates');
+	const r = spawnSync(process.execPath, ['scripts/check-ci-skips.mjs'], { cwd: dir, encoding: 'utf8' });
+	assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+});
+
+test('B3: on a TypeScript 7 host the three gates run, with oxc-parser and no compiler API', { skip: NO_OXC }, () => {
+	const dir = tsHost({ typescript: '^7', 'oxc-parser': PIN }, { typescript: '7.0.2' });
+	symlinkSync(join(OXC_MODULES, 'oxc-parser'), join(dir, 'node_modules', 'oxc-parser'));
+	const body = 'export function total(rows: number[]): number {\n\tlet sum = 0;\n\tfor (const row of rows) sum += row * 2 + 1;\n\treturn sum;\n}\n';
+	// Built by join so the guard that reads this file's own comments does not take a fixture for a claim.
+	const tag = ['/**', '@mirrors', 'src/a.ts#total', '*/'].join(' ');
+	mkdirSync(join(dir, 'src'));
+	writeFileSync(join(dir, 'src/a.ts'), body);
+	writeFileSync(join(dir, 'src/b.ts'), `${tag}\n${body}`);
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'sources');
+	const out = install(dir, '--with-drift');
+	assert.doesNotMatch(out, /mirrors \/ test-clones \/ type-laundering were NOT installed/, out);
+	for (const f of THREE_FILES.filter((f) => f.endsWith('.mjs'))) assert.doesNotMatch(read(dir, f), /from 'typescript'/, f);
+	for (const g of THREE) {
+		const r = spawnSync(process.execPath, [`scripts/check-${g}.mjs`], { cwd: dir, encoding: 'utf8' });
+		assert.equal(r.status, 0, `${g}: ${r.stdout}${r.stderr}`);
+		assert.doesNotMatch(`${r.stdout}${r.stderr}`, /BROKEN/, g);
+		if (g === 'mirrors') assert.match(r.stdout, /1 annotation\(s\), 1 holding, 0 broken/, r.stdout);
+	}
+	// And the same annotation goes red when the copy drifts.
+	writeFileSync(join(dir, 'src/b.ts'), `${tag}\n${body.replace('* 2', '* 3')}`);
+	git(dir, 'commit', '-qam', 'drift');
+	const r = spawnSync(process.execPath, ['scripts/check-mirrors.mjs'], { cwd: dir, encoding: 'utf8' });
+	assert.equal(r.status, 1, `${r.stdout}${r.stderr}`);
+	assert.match(`${r.stdout}${r.stderr}`, /MIRROR BROKEN {2}src\/b\.ts:1 {2}total/);
 });
 
 // ---------------------------------------------------------------- B4 ---------
@@ -185,9 +425,18 @@ function tscStrict(dir, { nodeTypes = true, extra = {} } = {}) {
 test('B4: every installed .ts file of an all-layers install type-checks under strict with node types', { skip: NO_TSC }, () => {
 	const dir = nodeHost({ oxlint: '^1', '@oxlint/plugins': '^1' }, { '.gitignore': 'node_modules\n', 'bun.lock': '' });
 	install(dir, '--with-lanes', '--with-drift');
-	const ts = walk(dir).map((f) => f.slice(dir.length + 1)).filter((f) => f.endsWith('.ts'));
-	assert.deepEqual(ts.filter((f) => f.startsWith('tests/')).sort(), ['tests/drift-referents.test.ts', 'tests/drift-referents.vitest.config.ts', ...NODE_TS].sort(), 'the installed test .ts set changed: say here whether each type-checks');
-	assert.ok(ts.some((f) => f === 'tools/oxlint/anti-slop/index.ts'), 'the anti-slop plugin was not installed');
+	const ts = walk(dir)
+		.map((f) => f.slice(dir.length + 1))
+		.filter((f) => f.endsWith('.ts'));
+	assert.deepEqual(
+		ts.filter((f) => f.startsWith('tests/')).sort(),
+		['tests/drift-referents.test.ts', 'tests/drift-referents.vitest.config.ts', ...NODE_TS].sort(),
+		'the installed test .ts set changed: say here whether each type-checks',
+	);
+	assert.ok(
+		ts.some((f) => f === 'tools/oxlint/anti-slop/index.ts'),
+		'the anti-slop plugin was not installed',
+	);
 	const r = tscStrict(dir);
 	assert.equal(r.status, 0, r.out);
 });

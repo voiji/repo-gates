@@ -36,10 +36,7 @@ const OXLINT_DEPS = { oxlint: '1.82.0', '@oxlint/plugins': '1.82.0' };
 
 function fixture(devDependencies = OXLINT_DEPS, files = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-oxlint-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', type: 'module', scripts: { test: 'echo ok' }, devDependencies }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', type: 'module', scripts: { test: 'echo ok' }, devDependencies }, null, 2));
 	writeFileSync(join(dir, '.gitignore'), 'node_modules\n');
 	mkdirSync(join(dir, 'src'));
 	writeFileSync(join(dir, 'src/ok.ts'), 'export const answer: number = 42;\n');
@@ -59,7 +56,8 @@ test('oxlint + @oxlint/plugins present: plugin, README, config and the slop-chec
 	const out = run(dir, 'init');
 	assert.match(out, /detected\s+.*oxlint/);
 	assert.match(out, /slop-check\s+npx oxlint/);
-	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check ci-skips test\)/);
+	// No other linter here, so plain oxlint is judged beside the slop check (lib/plan.js plainOxlint).
+	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check oxlint-check ci-skips test\)/);
 	assert.ok(existsSync(join(dir, PLUGIN, 'index.ts')));
 	assert.ok(existsSync(join(dir, PLUGIN, 'rules/no-chained-type-assertions.ts')));
 	assert.ok(existsSync(join(dir, PLUGIN, 'shared/dictionary-types.ts')));
@@ -75,7 +73,8 @@ test('oxlint + @oxlint/plugins present: plugin, README, config and the slop-chec
 test('no oxlint: nothing oxlint-shaped is written and there is no slop-check gate', () => {
 	const dir = fixture({});
 	const out = run(dir, 'init');
-	assert.doesNotMatch(out, /slop-check|tools\/oxlint|oxlintrc|detected\s+.*oxlint/);
+	// `^\s*detected`: the report's detected line, not the note that recommends oxlint.
+	assert.doesNotMatch(out, /slop-check|tools\/oxlint|oxlintrc|^\s*detected\s.*oxlint/m);
 	assert.ok(!existsSync(join(dir, 'tools')));
 	assert.ok(!existsSync(join(dir, '.oxlintrc.json')));
 });
@@ -99,12 +98,14 @@ test('an existing oxlint config that does not load the plugin: never rewritten, 
 		if (name !== '.oxlintrc.json') assert.ok(!existsSync(join(dir, '.oxlintrc.json')), 'a second config was written beside the host one');
 		assert.match(out, new RegExp(`${name.replaceAll('.', '\\.')} already exists and does not load the anti-slop plugin`));
 		assert.match(out, /`slop-check` gate is WITHHELD/);
-		assert.match(out, /A re-run of init adds neither/);
+		assert.match(out, /once the keys are merged, re-run init: it adds the `slop-check` row/);
 		assert.match(out, /"specifier": "\.\/tools\/oxlint\/anti-slop\/index\.ts"/);
 		assert.match(out, /"anti-slop\/no-reflect-get": "error"/);
 		assert.match(out, /"tools\/oxlint\/anti-slop\/\*\*"/);
 		assert.ok(existsSync(join(dir, PLUGIN, 'index.ts')), 'the plugin files still land');
-		const names = read(dir, 'scripts/gates.sh').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
+		const names = read(dir, 'scripts/gates.sh')
+			.match(/^NAMES=\((.*)\)$/m)[1]
+			.split(' ');
 		assert.ok(!names.includes('slop-check'), 'a slop-check that runs without the plugin is a green tick for nothing');
 		// The host's oxlint is still the host's linter: judged as its own, under a name that claims no plugin.
 		assert.deepEqual(names, ['oxlint-check', 'ci-skips', 'test']);
@@ -115,21 +116,26 @@ test('an existing oxlint config that does not load the plugin: never rewritten, 
 test('an existing oxlint config that already loads the plugin: its rules and plugins left as they are (only `ignorePatterns` entries are inserted into JSON), slop-check present, no merge note', () => {
 	const shipped = readFileSync(join(PAYLOAD, '.oxlintrc.json'), 'utf8');
 	const asTs = `export default ${shipped.trim()};\n`;
-	for (const [name, body] of [['.oxlintrc.json', shipped.replace('"off"', '"warn"')], ['oxlint.config.ts', asTs]]) {
+	for (const [name, body] of [
+		['.oxlintrc.json', shipped.replace('"off"', '"warn"')],
+		['oxlint.config.ts', asTs],
+	]) {
 		const dir = fixture(OXLINT_DEPS, { [name]: body });
 		const out = run(dir, 'init');
 		if (name === '.oxlintrc.json') {
 			const was = JSON.parse(body);
 			const now = JSON.parse(read(dir, name));
 			assert.deepEqual({ ...now, ignorePatterns: null }, { ...was, ignorePatterns: null }, `${name}: more than ignorePatterns changed`);
-			assert.deepEqual(now.ignorePatterns.slice(0, was.ignorePatterns.length), was.ignorePatterns, 'the host\'s own entries stay first');
+			assert.deepEqual(now.ignorePatterns.slice(0, was.ignorePatterns.length), was.ignorePatterns, "the host's own entries stay first");
 			assert.ok(now.ignorePatterns.length > was.ignorePatterns.length, 'the installer paths were added');
 		} else {
 			assert.equal(read(dir, name), body, `${name} was rewritten`);
 		}
 		assert.doesNotMatch(out, /WITHHELD|Merge these keys/);
-		const names = read(dir, 'scripts/gates.sh').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
-		assert.deepEqual(names, ['slop-check', 'ci-skips', 'test']);
+		const names = read(dir, 'scripts/gates.sh')
+			.match(/^NAMES=\((.*)\)$/m)[1]
+			.split(' ');
+		assert.deepEqual(names, ['slop-check', 'oxlint-check', 'ci-skips', 'test']);
 	}
 });
 
@@ -188,7 +194,7 @@ test('merging the keys and re-running init adds the withheld gate', () => {
 	writeFileSync(join(dir, '.oxlintrc.json'), readFileSync(join(PAYLOAD, '.oxlintrc.json'), 'utf8'));
 	const out = run(dir, 'init', '--force');
 	assert.doesNotMatch(out, /WITHHELD/);
-	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check ci-skips test\)/);
+	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check oxlint-check ci-skips test\)/);
 });
 
 test('the Effect sub-plugin lands only with effect as a dependency, and is not registered', () => {
@@ -213,12 +219,18 @@ test('the shipped config names exactly the rules the shipped plugin registers', 
 	const registered = [...index.matchAll(/^\t\t"([a-z-]+)":/gm)].map((m) => m[1]).sort();
 	assert.equal(registered.length, 15);
 	const cfg = JSON.parse(readFileSync(join(PAYLOAD, '.oxlintrc.json'), 'utf8'));
-	assert.deepEqual(Object.keys(cfg.rules).sort(), registered.map((r) => `anti-slop/${r}`), 'every rule has a written-out disposition, and no rule is named that does not ship');
+	assert.deepEqual(
+		Object.keys(cfg.rules).sort(),
+		registered.map((r) => `anti-slop/${r}`),
+		'every rule has a written-out disposition, and no rule is named that does not ship',
+	);
 	for (const o of cfg.overrides) {
 		for (const r of Object.keys(o.rules)) assert.ok(r in cfg.rules, `override names ${r}, which the plugin does not register`);
 	}
 	// One rule file per registered rule, and no orphan rule file.
-	const ruleFiles = readdirSync(join(PAYLOAD, PLUGIN, 'rules')).map((f) => f.replace(/\.ts$/, '')).sort();
+	const ruleFiles = readdirSync(join(PAYLOAD, PLUGIN, 'rules'))
+		.map((f) => f.replace(/\.ts$/, ''))
+		.sort();
 	assert.deepEqual(ruleFiles, registered);
 });
 
@@ -248,7 +260,10 @@ test('every shipped oxlint file is a core manifest row, and the gate recipe sits
 	assert.equal(ox.length, walk(join(PAYLOAD, 'tools')).length + 1);
 	for (const r of ox) assert.equal(r.layer, 'core', r.payload);
 	const gateRows = ox.filter((r) => r.gate);
-	assert.deepEqual(gateRows.map((r) => r.payload), [`${PLUGIN}/index.ts`]);
+	assert.deepEqual(
+		gateRows.map((r) => r.payload),
+		[`${PLUGIN}/index.ts`],
+	);
 	assert.match(gateRows[0].prove.expectRed, /anti-slop\(no-chained-type-assertions\)/);
 });
 
@@ -401,17 +416,25 @@ test('a host with its own oxlint config gets the note, and its entries hold ever
 		const entries = entriesOf(out);
 		const wanted = wantedFor(out).filter((w) => !(loads && w === PLUGIN_GLOB)); // the shipped config already ignores the plugin
 		assert.ok(wanted.length > 5, `a dry run with lanes and drift writes several lintable files: ${wanted.length}`);
-		assert.deepEqual(wanted.filter((w) => !entries.includes(w)), [], `${name}: a file the run writes is not covered`);
+		assert.deepEqual(
+			wanted.filter((w) => !entries.includes(w)),
+			[],
+			`${name}: a file the run writes is not covered`,
+		);
 		// The entries are installer paths only; the ones this run writes are a subset (the rest need a layer or runner this host lacks).
 		const known = new Set([...payloadLintable(), PLUGIN_GLOB]);
-		assert.deepEqual(entries.filter((e) => !known.has(e)), [], `${name}: an entry that is not an installer path`);
+		assert.deepEqual(
+			entries.filter((e) => !known.has(e)),
+			[],
+			`${name}: an entry that is not an installer path`,
+		);
 		assert.equal(new Set(entries).size, entries.length, 'no entry twice');
 	}
 	const bare = run(fixture({ oxlint: '1.82.0' }, { '.oxlintrc.json': HOST_RULES }), 'init', '--dry-run');
 	assert.match(bare, NOTE, 'oxlint without @oxlint/plugins: the host config lints the installed files too');
 });
 
-test('a host with no oxlint config does not get the note, nor on the re-run where the config is the installer\'s own', () => {
+test("a host with no oxlint config does not get the note, nor on the re-run where the config is the installer's own", () => {
 	assert.match(run(fixture(OXLINT_DEPS, { '.oxlintrc.json': HOST_RULES }), 'init', '--dry-run'), NOTE, 'the same host with a config of its own gets it');
 	const dir = fixture();
 	assert.doesNotMatch(run(dir, 'init', '--dry-run'), NOTE);
@@ -438,7 +461,7 @@ test('a host config that already holds the entries (exact strings in a JSON conf
 	assert.match(run(fixture(OXLINT_DEPS, { '.oxlintrc.json': '{ "ignorePatterns": [\n' }), 'init', '--dry-run'), NOTE, 'unreadable: the note is printed');
 });
 
-test('the host\'s own files under scripts/ and tests/ are not in the entries, even one named like an installed file', () => {
+test("the host's own files under scripts/ and tests/ are not in the entries, even one named like an installed file", () => {
 	const dir = fixture(OXLINT_DEPS, { '.oxlintrc.json': HOST_RULES });
 	for (const d of ['scripts', 'scripts/lib', 'tests', 'tests/helpers']) mkdirSync(join(dir, d));
 	const own = ['scripts/deploy.mjs', 'scripts/lib/util.mjs', 'tests/app.test.ts', 'tests/helpers/db.ts', 'scripts/check-ci-skips.mjs'];
@@ -447,16 +470,24 @@ test('the host\'s own files under scripts/ and tests/ are not in the entries, ev
 	const entries = entriesOf(out);
 	assert.match(out, NOTE);
 	assert.ok(entries.length > 20, 'the installer files still have entries');
-	assert.deepEqual(entries.filter((e) => own.includes(e)), [], 'a host file is listed');
-	assert.deepEqual(entries.filter((e) => /[*?]/.test(e) && e !== PLUGIN_GLOB), [], 'a glob would take in the host\'s own files');
-	assert.ok(!wroteOf(out).includes('scripts/check-ci-skips.mjs'), 'the host\'s same-named file is kept, not written');
+	assert.deepEqual(
+		entries.filter((e) => own.includes(e)),
+		[],
+		'a host file is listed',
+	);
+	assert.deepEqual(
+		entries.filter((e) => /[*?]/.test(e) && e !== PLUGIN_GLOB),
+		[],
+		"a glob would take in the host's own files",
+	);
+	assert.ok(!wroteOf(out).includes('scripts/check-ci-skips.mjs'), "the host's same-named file is kept, not written");
 });
 
 // ---------------------------------------------------- host lint: real runs ---
 // The dry-run tests above see an empty host. A real run copies a few files
 // before the oxlint plan runs, and a re-run finds every installed file on disk.
 const LAYERS = ['--with-lanes', '--with-drift'];
-const TS_CONFIG = 'export default { rules: { \'no-debugger\': \'error\' } };\n';
+const TS_CONFIG = "export default { rules: { 'no-debugger': 'error' } };\n";
 /** A host with its own oxlint config and a `.beads/` dir, so the board layer lands as on a real host. */
 const lintHost = (config = HOST_RULES, name = '.oxlintrc.json') => {
 	const dir = fixture(OXLINT_DEPS, { [name]: config });
@@ -484,8 +515,8 @@ test('fix c: a re-run before a config the installer cannot edit is edited lists 
 	const dir = lintHost(TS_CONFIG, 'oxlint.config.ts');
 	const first = run(dir, 'init', ...LAYERS);
 	const again = run(dir, 'init', ...LAYERS);
-	assert.match(again, NOTE, 're-run: the config is still the host\'s own and the files are still not in it');
-	assert.deepEqual(missingFrom(first, entriesOf(again)), [], 'a file the first run installed is missing from the re-run\'s note');
+	assert.match(again, NOTE, "re-run: the config is still the host's own and the files are still not in it");
+	assert.deepEqual(missingFrom(first, entriesOf(again)), [], "a file the first run installed is missing from the re-run's note");
 	assert.deepEqual(entriesOf(again), entriesOf(first));
 	const json = lintHost();
 	run(json, 'init', ...LAYERS);
@@ -499,18 +530,18 @@ test('fix d: installed and committed without the config edit (a config the insta
 	git(dir, 'commit', '-qm', 'install');
 	for (const f of wantedFor(first).filter((w) => w !== PLUGIN_GLOB)) git(dir, 'cat-file', '-e', `HEAD:${f}`); // every one is tracked at HEAD now
 	const again = run(dir, 'init', ...LAYERS);
-	assert.deepEqual(missingFrom(first, entriesOf(again)), [], 'tracked at HEAD is not the same as the host\'s own');
+	assert.deepEqual(missingFrom(first, entriesOf(again)), [], "tracked at HEAD is not the same as the host's own");
 	assert.deepEqual(entriesOf(again), entriesOf(first));
 });
 
-test('fix d2: a file the host committed at a payload path stays the host\'s on a real run; a host with no commit yet does not crash', () => {
+test("fix d2: a file the host committed at a payload path stays the host's on a real run; a host with no commit yet does not crash", () => {
 	const dir = fixture(OXLINT_DEPS, { '.oxlintrc.json': HOST_RULES });
 	mkdirSync(join(dir, 'scripts'));
 	writeFileSync(join(dir, 'scripts/check-mirrors.mjs'), 'export const mine = 1;\n');
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-qm', 'own file');
 	const out = run(dir, 'init', ...LAYERS);
-	assert.ok(entriesOf(out).length > 15 && !entriesOf(out).includes('scripts/check-mirrors.mjs'), 'the host\'s own file is not an entry');
+	assert.ok(entriesOf(out).length > 15 && !entriesOf(out).includes('scripts/check-mirrors.mjs'), "the host's own file is not an entry");
 	const bare = mkdtempSync(join(tmpdir(), 'repo-gates-oxlint-'));
 	writeFileSync(join(bare, 'package.json'), JSON.stringify({ name: 'fx', type: 'module', devDependencies: OXLINT_DEPS }));
 	writeFileSync(join(bare, '.oxlintrc.json'), HOST_RULES);

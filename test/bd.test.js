@@ -46,7 +46,10 @@ function child(pathDir, optIn) {
 	return { out, status: r.status, pass: n('pass'), fail: n('fail'), skipped: n('skipped'), tests: n('tests') };
 }
 
-for (const [where, dir] of [['bd on PATH', stubDir], ['bd not on PATH', emptyDir]]) {
+for (const [where, dir] of [
+	['bd on PATH', stubDir],
+	['bd not on PATH', emptyDir],
+]) {
 	test(`${BD_OPT_IN} unset, ${where}: both bd tests skip, naming the command that runs them, and the file says how many`, () => {
 		const r = child(dir, false);
 		assert.deepEqual([r.tests, r.pass, r.fail, r.skipped], [3, 1, 0, 2], r.out);
@@ -87,7 +90,12 @@ function bdSkipProblems(files) {
 	}
 	return bad;
 }
-const readTests = () => Object.fromEntries(readdirSync(here).filter((n) => n.endsWith('.test.js')).map((n) => [n, readFileSync(join(here, n), 'utf8')]));
+const readTests = () =>
+	Object.fromEntries(
+		readdirSync(here)
+			.filter((n) => n.endsWith('.test.js'))
+			.map((n) => [n, readFileSync(join(here, n), 'utf8')]),
+	);
 
 test('guard: no test file decides for itself whether bd is there; the helper owns it', () => {
 	assert.deepEqual(bdSkipProblems(readTests()), []);
@@ -96,12 +104,15 @@ test('guard: no test file decides for itself whether bd is there; the helper own
 test('guard inversion: a private condition, a private reason, a bd probe and a file that runs bd without the helper are each red', () => {
 	const base = readTests();
 	for (const [plant, what] of [
-		["const HAS_BD = true;\n", /private bd condition/],
+		['const HAS_BD = true;\n', /private bd condition/],
 		["const x = { skip: 'bd is not on the PATH' };\n", /private bd skip reason/],
 		["const p = spawnSync('bd', ['--version']);\n", /probes for bd itself/],
 	]) {
 		const r = bdSkipProblems({ ...base, 'planted.test.js': plant });
-		assert.ok(r.some((p) => what.test(p)), `${plant} -> ${r}`);
+		assert.ok(
+			r.some((p) => what.test(p)),
+			`${plant} -> ${r}`,
+		);
 	}
 	const r = bdSkipProblems({ ...base, 'planted.test.js': "import './lib/home.js';\nexecFileSync('bd', ['init']);\n" });
 	assert.deepEqual(r, ['test/planted.test.js: runs a real bd and does not import ./lib/bd.js']);

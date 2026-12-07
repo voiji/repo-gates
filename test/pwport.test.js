@@ -49,7 +49,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const PKG = { name: 'pwport', version: '1.0.0', private: true, type: 'module', scripts: { dev: 'vite', test: 'echo ok' }, devDependencies: { '@playwright/test': '1.63.0', vite: '8.3.8' } };
 const SPEC = "import { expect, test } from '@playwright/test';\n\ntest('home loads', async ({ page }) => {\n\tawait page.goto('/');\n\tawait expect(page.locator('#root')).toHaveText('hello');\n});\n";
-const GLOBAL_SETUP = "import { assertLeaseHeldByThisRun } from './lease-check';\nimport { createE2eTempRoot } from './temp-dir';\n\nexport default function globalSetup() {\n\tassertLeaseHeldByThisRun();\n\tconst { drop } = createE2eTempRoot();\n\treturn drop;\n}\n";
+const GLOBAL_SETUP =
+	"import { assertLeaseHeldByThisRun } from './lease-check';\nimport { createE2eTempRoot } from './temp-dir';\n\nexport default function globalSetup() {\n\tassertLeaseHeldByThisRun();\n\tconst { drop } = createE2eTempRoot();\n\treturn drop;\n}\n";
 
 /** The value after `key` on the note's line for it, backticks kept: the note is the spec of the config. */
 function noted(out, key) {
@@ -85,7 +86,10 @@ function host({ reuse, command, timeout = 60_000, spec = true, ownServer: own = 
 			// Vite is only a transitive dependency (its bin is a tripwire that leaves a marker), and the
 			// app is served by the host's own script, which reads E2E_PORT.
 			writeFileSync(join(dir, 'node_modules/.bin/vite'), `#!/bin/sh\necho "vite ran: $*" >> "${dir}/vite-ran"\nexit 1\n`, { mode: 0o755 });
-			put('serve.mjs', "import { createServer } from 'node:http';\ncreateServer((q, s) => s.end('<!doctype html><html><body><div id=\"root\">hello</div></body></html>')).listen(Number(process.env.E2E_PORT), '127.0.0.1');\n");
+			put(
+				'serve.mjs',
+				"import { createServer } from 'node:http';\ncreateServer((q, s) => s.end('<!doctype html><html><body><div id=\"root\">hello</div></body></html>')).listen(Number(process.env.E2E_PORT), '127.0.0.1');\n",
+			);
 		} else symlinkSync('../vite/bin/vite.js', join(dir, 'node_modules/.bin/vite'));
 		symlinkSync('../@playwright/test/cli.js', join(dir, 'node_modules/.bin/playwright'));
 		git(dir, 'init', '-q', '-b', 'main');
@@ -147,7 +151,17 @@ function host({ reuse, command, timeout = 60_000, spec = true, ownServer: own = 
 
 /** One run of a host's script. E2E_PORT is the port, or unset for the default. Output is stdout + stderr. */
 function run(dir, port, argv) {
-	const env = { ...process.env, E2E_PORT: port ? String(port) : '', E2E_LEASE_WATCHDOG_S: '300', PLAYWRIGHT_BROWSERS_PATH: BROWSERS, E2E_LEASE_BYPASS: '', E2E_LEASE_HELD_BY: '', E2E_LEASE_LOCK: '', CI: '', TMPDIR: mkdtempSync(join(tmpdir(), 'rg-pw-tmp-')) };
+	const env = {
+		...process.env,
+		E2E_PORT: port ? String(port) : '',
+		E2E_LEASE_WATCHDOG_S: '300',
+		PLAYWRIGHT_BROWSERS_PATH: BROWSERS,
+		E2E_LEASE_BYPASS: '',
+		E2E_LEASE_HELD_BY: '',
+		E2E_LEASE_LOCK: '',
+		CI: '',
+		TMPDIR: mkdtempSync(join(tmpdir(), 'rg-pw-tmp-')),
+	};
 	const [cmd, ...args] = argv;
 	const r = spawnSync(cmd, args, { cwd: dir, encoding: 'utf8', env, timeout: 300_000 });
 	return { code: r.status, out: `${r.stdout}${r.stderr}` };
@@ -207,7 +221,7 @@ test('a server of this worktree already up, reuseExistingServer false: the sweep
 	try {
 		const r = sweep(dir, null);
 		assert.match(r.out, /NO STAMP WRITTEN — ENVIRONMENT FAILURE, NO VERDICT — something already holds the port and webServer\.reuseExistingServer is false/, r.out);
-		assert.match(r.out, new RegExp(`playwright: Error: http://localhost:${defaultPort} is already used`), 'Playwright\'s own line is quoted');
+		assert.match(r.out, new RegExp(`playwright: Error: http://localhost:${defaultPort} is already used`), "Playwright's own line is quoted");
 		assert.doesNotMatch(r.out, /most likely it found no tests/, r.out);
 		assert.ok(!existsSync(join(dir, '.git/e2e-ok')), 'nothing stamped');
 	} finally {
@@ -256,7 +270,9 @@ async function foreignServerOn(port, bind, cwd) {
 	const host = bind ? `, ${JSON.stringify(bind)}` : '';
 	const srv = spawn(process.execPath, ['-e', `require('http').createServer((q,s)=>s.end('<html>another app</html>')).listen(${port}${host})`], { cwd, stdio: 'ignore' });
 	for (let i = 0; i < 600; i++) {
-		const holder = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' }).stdout.split('\n')[0].trim();
+		const holder = spawnSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-t'], { encoding: 'utf8' })
+			.stdout.split('\n')[0]
+			.trim();
 		if (holder === String(srv.pid)) return srv;
 		await sleep(100);
 	}
@@ -303,7 +319,12 @@ test('the red-arm recorder names a port taken, not a restore that did not restor
 // ----------------------------------------------- the notes, per package manager ---
 
 const DEV_COMMAND = { bun: 'bun run dev --port', pnpm: 'pnpm run dev --port', yarn: 'yarn dev --port', npm: 'npm run dev -- --port' };
-for (const [pm, lock] of [['bun', 'bun.lock'], ['pnpm', 'pnpm-lock.yaml'], ['yarn', 'yarn.lock'], ['npm', 'package-lock.json']]) {
+for (const [pm, lock] of [
+	['bun', 'bun.lock'],
+	['pnpm', 'pnpm-lock.yaml'],
+	['yarn', 'yarn.lock'],
+	['npm', 'package-lock.json'],
+]) {
 	test(`${pm}: the install notes name every playwright.config line, with the dev command in ${pm}'s form`, () => {
 		const dir = realpathSync(mkdtempSync(join(tmpdir(), 'rg-pw-')));
 		writeFileSync(join(dir, 'package.json'), JSON.stringify({ ...PKG, scripts: { dev: 'vite' } }));
@@ -327,6 +348,7 @@ for (const [pm, lock] of [['bun', 'bun.lock'], ['pnpm', 'pnpm-lock.yaml'], ['yar
 test('tailor.md names the same four lines, the dev command and the lease form for one spec', () => {
 	const tailor = readFileSync(join(ROOT, 'skill/setup-gates/reference/tailor.md'), 'utf8');
 	const row = tailor.split('\n').find((l) => l.startsWith('| `Dev-server port: …` |'));
-	for (const key of ['use.baseURL', 'webServer.port', 'webServer.command', 'webServer.reuseExistingServer', '<run> dev <sep>--port ${port} --strictPort']) assert.ok(row.includes(key), `the Dev-server port row does not name ${key}`);
+	for (const key of ['use.baseURL', 'webServer.port', 'webServer.command', 'webServer.reuseExistingServer', '<run> dev <sep>--port ${port} --strictPort'])
+		assert.ok(row.includes(key), `the Dev-server port row does not name ${key}`);
 	assert.match(tailor, /bash scripts\/e2e-lease\.sh with <holder> -- <exec> playwright test <spec>/);
 });

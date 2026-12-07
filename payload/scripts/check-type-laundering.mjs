@@ -69,24 +69,40 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import { git } from './lib/git-env.mjs';
-import { writeDecision } from './lib/ratchet.mjs';
+import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 import { isTestFile, NOT_OURS } from './lib/repo-root.mjs';
-import { scriptKindOf, TS_SOURCE } from './lib/ts-decls.mjs';
+const { childrenOf, lineOf, parseText, refuseUnreadable, TS_SOURCE } = await loadTsDecls();
+
+/**
+ * Load scripts/lib/ts-decls.mjs and REFUSE one of another version. It and the
+ * three parser checks are one unit (see TS_DECLS_VERSION there). A check with a
+ * library of another version fails to link on a missing export, crashes, or
+ * reads every tree as empty and passes. So the library is loaded here, where a
+ * failure can be caught, and asked for its version. This function is the same,
+ * byte for byte, in check-mirrors.mjs, check-test-clones.mjs and
+ * check-type-laundering.mjs.
+ */
+async function loadTsDecls() {
+	const broken = (why) => {
+		console.error(`BROKEN  ${why}`);
+		console.error('  scripts/lib/ts-decls.mjs, check-mirrors.mjs, check-test-clones.mjs and');
+		console.error('  check-type-laundering.mjs are one unit and must come from the same repo-gates');
+		console.error('  version. Fix: re-run the repo-gates installer with');
+		console.error('  `--refresh scripts/lib/ts-decls.mjs`, which refreshes all four, then read `git diff`.');
+		process.exit(1);
+	};
+	let lib;
+	try {
+		lib = await import('./lib/ts-decls.mjs');
+	} catch (err) {
+		broken(`scripts/lib/ts-decls.mjs does not load (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).`);
+	}
+	if (lib.TS_DECLS_VERSION !== 2) broken(`scripts/lib/ts-decls.mjs is version ${lib.TS_DECLS_VERSION ?? 'none'}; this check needs version 2.`);
+	return lib;
+}
 
 const ALLOWLIST = 'scripts/type-laundering-allowlist.json';
-
-// TypeScript 7 is the native compiler and exports no JS compiler API; a host can
-// upgrade `typescript` after this file was installed. Say so, not a TypeError.
-if (typeof ts?.createSourceFile !== 'function') {
-	console.error(
-		`BROKEN  the installed \`typescript\` (${ts?.version ?? 'unknown version'}) exposes no JS compiler API (ts.createSourceFile is not a function):\n` +
-			'  TypeScript 7 is the native compiler and has none. mirrors, test-clones and type-laundering need a\n' +
-			'  `typescript` below 7. Install one, or remove those three gates and their scripts.',
-	);
-	process.exit(1);
-}
 
 const die = (...lines) => {
 	for (const l of lines) console.error(l);
@@ -118,12 +134,17 @@ function resolveRoot() {
 	const eq = argv.find((a) => a.startsWith('--root='));
 	const unknown = argv.filter(
 		(a, n) =>
-			!known.has(a) && a !== '--root' && !a.startsWith('--root=') && argv[n - 1] !== '--root',
+			!known.has(a) &&
+			a !== '--accept-empty' &&
+			!a.startsWith('--accept-empty=') &&
+			a !== '--root' &&
+			!a.startsWith('--root=') &&
+			argv[n - 1] !== '--root',
 	);
 	if (unknown.length > 0)
 		die(
 			`type-laundering is BROKEN — unrecognised argument(s): ${unknown.join(' ')}`,
-			'Usage: node scripts/check-type-laundering.mjs [--root <dir>] [--write [--raise-baseline]]',
+			'Usage: node scripts/check-type-laundering.mjs [--root <dir>] [--write [--raise-baseline] [--accept-empty="<why>"]]',
 			'An ignored argument means this ran against something other than what was',
 			'asked for, and printed a verdict. That is not a pass.',
 		);
@@ -242,14 +263,19 @@ const isLocalSpecifier = (s) =>
  * name.
  */
 function importTypeName(node) {
-	if (!ts.isImportTypeNode(node)) return null;
-	const arg = node.argument;
-	if (!ts.isLiteralTypeNode(arg) || !ts.isStringLiteral(arg.literal)) return null;
-	if (!isLocalSpecifier(arg.literal.text)) return null;
+	if (node.type !== 'TSImportType') return null;
+	const spec = node.source;
+	if (spec?.type !== 'Literal' || typeof spec.value !== 'string') return null;
+	if (!isLocalSpecifier(spec.value)) return null;
 	let q = node.qualifier;
-	if (!q) return `import('${arg.literal.text}')`;
-	while (ts.isQualifiedName(q)) q = q.left;
-	return q.text;
+	if (!q) return `import('${spec.value}')`;
+	return leftmost(q);
+}
+
+/** `A.B.C` → `A`: the leftmost name of a qualified name. */
+function leftmost(n) {
+	while (n.type === 'TSQualifiedName') n = n.left;
+	return n.name;
 }
 
 /**
@@ -259,8 +285,8 @@ function importTypeName(node) {
  *
  * WHAT IT HANDLES, ENUMERATED RATHER THAN CALLED "EVERY". A TypeReference, a
  * TypeQuery and an import type each contribute the leftmost of their name and
- * then their own type arguments; every other node is walked generically by
- * `forEachChild`, which is what reaches a name nested in a type literal, union,
+ * then their own type arguments; every other node is walked generically, child
+ * by child (`childrenOf`), which is what reaches a name nested in a type literal, union,
  * tuple, function type, intersection or array shorthand. A shape that carries a
  * name in none of those places is not reached, and the only way to know is to
  * aim an arm at it.
@@ -301,33 +327,31 @@ function importTypeName(node) {
  */
 function targetTypeNames(node, out = new Set()) {
 	if (!node) return out;
-	if (ts.isTypeReferenceNode(node)) {
-		let n = node.typeName;
-		while (ts.isQualifiedName(n)) n = n.left;
-		out.add(n.text);
-		for (const arg of node.typeArguments ?? []) targetTypeNames(arg, out);
+	const args = (n) => n.typeArguments?.params ?? [];
+	if (node.type === 'TSTypeReference') {
+		if (node.typeName.type !== 'ThisExpression') out.add(leftmost(node.typeName));
+		for (const arg of args(node)) targetTypeNames(arg, out);
 		return out;
 	}
-	if (ts.isTypeQueryNode(node)) {
-		let n = node.exprName;
-		while (ts.isQualifiedName(n)) n = n.left;
-		out.add(n.text);
-		for (const arg of node.typeArguments ?? []) targetTypeNames(arg, out);
+	// `typeof import('./plan')` is a type query around an import type here; the
+	// old parser read it as one import type. Both spellings reach the same names.
+	if (node.type === 'TSTypeQuery' && node.exprName.type !== 'TSImportType') {
+		out.add(leftmost(node.exprName));
+		for (const arg of args(node)) targetTypeNames(arg, out);
 		return out;
 	}
-	if (ts.isImportTypeNode(node)) {
-		const n = importTypeName(node);
+	if (node.type === 'TSTypeQuery' || node.type === 'TSImportType') {
+		const imp = node.type === 'TSImportType' ? node : node.exprName;
+		const n = importTypeName(imp);
 		if (n) out.add(n);
-		// The type arguments are walked EXPLICITLY. The generic `forEachChild`
-		// fall-through below already reached them, so returning here without this
-		// line would make `import('pkg').Mock<Plan>` stop counting — buying
-		// one shape by losing another.
-		for (const arg of node.typeArguments ?? []) targetTypeNames(arg, out);
+		// The type arguments are walked EXPLICITLY. The generic walk below
+		// already reached them, so returning here without this line would make
+		// `import('pkg').Mock<Plan>` stop counting, buying one shape by losing
+		// another.
+		for (const arg of [...args(node), ...(imp === node ? [] : args(imp))]) targetTypeNames(arg, out);
 		return out;
 	}
-	ts.forEachChild(node, (child) => {
-		targetTypeNames(child, out);
-	});
+	for (const child of childrenOf(node)) targetTypeNames(child, out);
 	return out;
 }
 
@@ -354,17 +378,12 @@ function localTargetKey(node, local) {
  * never introduces at all — is a library or ambient type, and casting to one
  * of those stays allowed.
  */
+const DECLARES_A_TYPE = new Set(['TSInterfaceDeclaration', 'TSTypeAliasDeclaration', 'ClassDeclaration', 'TSEnumDeclaration']);
+
 function projectLocalNames(sf) {
 	const local = new Set();
 	const visit = (node) => {
-		if (
-			ts.isInterfaceDeclaration(node) ||
-			ts.isTypeAliasDeclaration(node) ||
-			ts.isClassDeclaration(node) ||
-			ts.isEnumDeclaration(node)
-		) {
-			if (node.name) local.add(node.name.text);
-		}
+		if (DECLARES_A_TYPE.has(node.type) && node.id) local.add(node.id.name);
 		// THE OTHER HALF of the import-type fix, and the half that is easy to
 		// miss. `targetTypeNames` emitting the name changes NOTHING on its own:
 		// nothing imports it through an ImportDeclaration, so it never reaches
@@ -373,18 +392,15 @@ function projectLocalNames(sf) {
 		// halves read.
 		const imported = importTypeName(node);
 		if (imported) local.add(imported);
-		if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-			if (!isLocalSpecifier(node.moduleSpecifier.text)) return;
-			const clause = node.importClause;
-			if (!clause) return;
-			if (clause.name) local.add(clause.name.text);
-			const nb = clause.namedBindings;
-			if (nb && ts.isNamedImports(nb)) for (const e of nb.elements) local.add(e.name.text);
-			if (nb && ts.isNamespaceImport(nb)) local.add(nb.name.text);
+		if (node.type === 'ImportDeclaration' && typeof node.source.value === 'string') {
+			if (!isLocalSpecifier(node.source.value)) return;
+			// Default, namespace and named imports alike: the LOCAL name, the one
+			// a cast in this file spells (`import { A as B }` gives `B`).
+			for (const spec of node.specifiers) local.add(spec.local.name);
 		}
-		ts.forEachChild(node, visit);
+		for (const child of childrenOf(node)) visit(child);
 	};
-	ts.forEachChild(sf, visit);
+	visit(sf.program);
 	return local;
 }
 
@@ -395,18 +411,21 @@ const examples = new Map();
 for (const rel of files) {
 	const text = readFileSync(join(ROOT, rel), 'utf8');
 	if (!text.includes('as unknown as')) continue;
-	const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true, scriptKindOf(rel));
+	// A file the parser cannot read stops the run (see refuseUnreadable in
+	// lib/ts-decls.mjs). On a fatal error oxc returns an empty program, so a
+	// cast in such a file would otherwise be counted as no cast at all.
+	const sf = refuseUnreadable(rel, parseText(rel, text));
 	const local = projectLocalNames(sf);
 
 	const visit = (node) => {
 		// `X as unknown as T` parses as  As( As(X, unknown), T ).
 		if (
-			ts.isAsExpression(node) &&
-			ts.isAsExpression(node.expression) &&
-			node.expression.type.kind === ts.SyntaxKind.UnknownKeyword
+			node.type === 'TSAsExpression' &&
+			node.expression.type === 'TSAsExpression' &&
+			node.expression.typeAnnotation.type === 'TSUnknownKeyword'
 		) {
 			totalChains++;
-			const name = localTargetKey(node.type, local);
+			const name = localTargetKey(node.typeAnnotation, local);
 			if (name) {
 				// KEYED BY FILE **AND TARGET TYPE** — see the header for why file
 				// alone collides.
@@ -419,29 +438,48 @@ for (const rel of files) {
 						// expression reaching that name — `{ p: Plan }`, `Array<Plan>`
 						// — quoting it as source text would print a line that is not in the
 						// file. "launders to" is true for every shape.
-						`${sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1}: launders to ${name}`,
+						`${lineOf(sf, node.start)}: launders to ${name}`,
 					);
 				}
 			}
 		}
-		ts.forEachChild(node, visit);
+		for (const child of childrenOf(node)) visit(child);
 	};
-	ts.forEachChild(sf, visit);
+	visit(sf.program);
 }
 
 // ponytail: only a SEEDED allowlist makes zero suspicious — see the matching
 // comment in check-breakpoints.mjs. A repo that never writes `as unknown as`
 // at all is not a broken scanner; a seeded repo whose casts all vanish in one
 // commit almost certainly is.
-if (totalChains === 0 && Object.keys(allow.perFile).length > 0) {
+//
+// THE COST, stated: a seeded allowlist whose every site was really fixed meets this
+// die too, and that is the outcome the ratchet exists to drive. The way out is
+// explicit, on a clean tree, with the reason written into the allowlist's `note`:
+//
+//     node scripts/check-type-laundering.mjs --write --accept-empty="<why>"
+const EMPTY_FLAG = '--accept-empty';
+const emptyReason = acceptEmptyReason(process.argv, {
+	flag: EMPTY_FLAG,
+	why: 'no laundering site is left',
+	recordedIn: ALLOWLIST,
+});
+if (emptyReason !== null && totalChains > 0) {
+	die(`${EMPTY_FLAG} is for a scan that found ZERO \`as unknown as\` chains, and this one found ${totalChains}.`);
+}
+if (totalChains === 0 && Object.keys(allow.perFile).length > 0 && emptyReason === null) {
 	die(
 		`type-laundering is BROKEN — the scan found ZERO \`as unknown as\` chains under ${SCOPE}.`,
 		'',
 		'Either the AST shape changed or the walk stopped walking. "Found none" must',
 		'never read as "found no problem".',
+		'',
+		'If every site really was fixed, say so out loud, on a clean tree:',
+		`    node scripts/check-type-laundering.mjs --write ${EMPTY_FLAG}="<reason>"`,
+		`The reason is recorded in the \`note\` field of ${ALLOWLIST}.`,
 	);
 }
-if (totalChains === 0) {
+if (totalChains === 0 && emptyReason === null) {
 	console.log(`type laundering: 0 \`as unknown as\` chains found under ${SCOPE} — nothing to hold yet.`);
 	// Nothing was compared with the allowlist, so this run must not read as `ok`
 	// in scripts/gates.sh: a `SKIP: ` last line is a `skip` row there.
@@ -468,10 +506,10 @@ const decision = writeDecision({
 if (decision.write) {
 	const perFile = {};
 	for (const [key, n] of [...counted].sort()) perFile[key] = n;
-	writeFileSync(
-		join(ROOT, ALLOWLIST),
-		`${JSON.stringify({ _: allow._, baselineTotal: total, baselineCommit: decision.stamp, perFile }, null, '\t')}\n`,
-	);
+	const record = { _: allow._, baselineTotal: total, baselineCommit: decision.stamp };
+	if (emptyReason !== null) record.note = `${EMPTY_FLAG}: ${emptyReason}`;
+	record.perFile = perFile;
+	writeFileSync(join(ROOT, ALLOWLIST), `${JSON.stringify(record, null, '\t')}\n`);
 	console.log(`wrote ${ALLOWLIST}: ${total} site(s) in ${counted.size} file/type pair(s).`);
 	process.exit(0);
 }

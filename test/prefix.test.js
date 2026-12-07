@@ -93,7 +93,9 @@ function lint(dir) {
 	const r = spawnSync(process.execPath, [OXLINT, '--format=json'], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
 	const j = JSON.parse(r.stdout);
 	// What oxlint should have walked: every tracked script file outside the vendored plugin.
-	const expected = git(dir, 'ls-files').split('\n').filter((f) => /\.[cm]?[jt]sx?$/.test(f) && !f.startsWith('tools/oxlint/anti-slop/'));
+	const expected = git(dir, 'ls-files')
+		.split('\n')
+		.filter((f) => /\.[cm]?[jt]sx?$/.test(f) && !f.startsWith('tools/oxlint/anti-slop/'));
 	const errors = j.diagnostics.filter((d) => d.severity === 'error').map((d) => `${d.filename}:${d.labels?.[0]?.span?.line ?? '?'} ${d.code}`);
 	return { status: r.status, errors, total: j.diagnostics.length, files: j.number_of_files, expected: expected.length };
 }
@@ -162,7 +164,11 @@ test('the chain hook with no lefthook anywhere writes nothing into the tree, say
 	assert.match(r.stdout + r.stderr, /Can't find lefthook in PATH/);
 	assert.equal(r.status, 0, 'a missing lefthook fails open (it matches the default mode)');
 	assert.equal(git(dir, 'status', '--porcelain', '--ignored'), before, 'the tree is as it was');
-	assert.deepEqual(RUNNERS_THAT_WRITE.filter((n) => existsSync(join(dir, `.ran-${n}`))), [], 'no runner that can write was run');
+	assert.deepEqual(
+		RUNNERS_THAT_WRITE.filter((n) => existsSync(join(dir, `.ran-${n}`))),
+		[],
+		'no runner that can write was run',
+	);
 });
 
 test('the chain hook still runs a lefthook it can find: LEFTHOOK_BIN, with the hook name and --no-auto-install', () => {

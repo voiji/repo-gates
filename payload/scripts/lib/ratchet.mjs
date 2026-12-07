@@ -362,3 +362,34 @@ export function writeDecision({
 	}
 	return { write: true, stamp: gitLine(['rev-parse', '--short', 'HEAD']), raised: keys };
 }
+
+/**
+ * THE WAY OUT OF "SEEDED, AND THE SCAN FOUND ZERO". A gate that reads that state as
+ * a broken scanner (the default, because a scan that stopped walking looks exactly
+ * like it) must still let a real drain be recorded: every entry fixed is the outcome
+ * the ratchet exists to drive. The way out is explicit and greppable,
+ * `--write <flag>="<why>"`, and the reason goes into the file the write produces.
+ *
+ * This reads and checks the flag only; the caller refuses it where its scan found
+ * something, since only the caller knows what "empty" means for its file.
+ *
+ * @param {string[]} argv process.argv
+ * @param {{ flag: string, why: string, recordedIn: string }} o
+ *   `why` completes "<why …>" in the usage line; `recordedIn` names where the reason goes.
+ * @returns {string | null} the reason, or null when the flag is absent. Exits the process on misuse.
+ */
+export function acceptEmptyReason(argv, { flag, why, recordedIn }) {
+	const arg = argv.find((a) => a === flag || a.startsWith(`${flag}=`));
+	if (arg === undefined) return null;
+	if (!argv.includes('--write')) {
+		console.error(`${flag} qualifies \`--write\`; it does nothing on its own.`);
+		process.exit(1);
+	}
+	const reason = arg.slice(flag.length + 1).trim();
+	if (!reason) {
+		console.error(`${flag} needs a reason, written ${flag}="<why ${why}>".`);
+		console.error(`It is recorded in the \`note\` field of ${recordedIn}.`);
+		process.exit(1);
+	}
+	return reason;
+}

@@ -105,7 +105,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { git, repoRoot } from './lib/git-env.mjs';
-import { OVERRIDE_ENV, specSet } from './lib/spec-set.mjs';
+import { DEFAULT_DIR, OVERRIDE_ENV, specSet } from './lib/spec-set.mjs';
 import { refuseAll, writeDecision } from './lib/ratchet.mjs';
 
 const ROOT = repoRoot();
@@ -164,7 +164,7 @@ if (specSetOf.unreadable.length > 0) {
 		`    ${OVERRIDE_ENV}='playwright/tests/**/*.pwtest.ts' node scripts/check-red-arms.mjs`,
 	]);
 }
-const specs = tracked(specSetOf.source === 'default' ? 'tests/e2e' : '', specSetOf.isSpec);
+const specs = tracked(specSetOf.source === 'default' ? DEFAULT_DIR : '', specSetOf.isSpec);
 const entryFiles = tracked(REGISTRY_DIR, (f) => f.endsWith('.json'));
 
 let allow;

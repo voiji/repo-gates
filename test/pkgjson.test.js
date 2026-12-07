@@ -30,7 +30,11 @@ const run = (pkg, ...args) => {
 const obj = { name: 'fx', scripts: { test: 'echo ok', build: 'tsc' }, devDependencies: { x: '1' } };
 const indented = (unit) => `${JSON.stringify(obj, null, unit)}\n`;
 
-for (const [name, unit] of [['two-space', 2], ['four-space', 4], ['tab', '\t']]) {
+for (const [name, unit] of [
+	['two-space', 2],
+	['four-space', 4],
+	['tab', '\t'],
+]) {
 	test(`a ${name} package.json gets one line and one comma, byte for byte`, () => {
 		const before = indented(unit);
 		const u = unit === '\t' ? '\t' : ' '.repeat(unit);
@@ -56,7 +60,7 @@ test('a CRLF package.json stays CRLF on every line', () => {
 	assert.ok(!/[^\r]\n/.test(text));
 });
 
-test('no `scripts` key: the block is added after the last key, in the file\'s indentation', () => {
+test("no `scripts` key: the block is added after the last key, in the file's indentation", () => {
 	const before = `${JSON.stringify({ name: 'fx', version: '1.0.0' }, null, 4)}\n`;
 	const { text } = run(before);
 	assert.equal(text, before.replace('"1.0.0"', `"1.0.0",\n    "scripts": {\n        "gates": "${CMD}"\n    }`));
@@ -68,7 +72,7 @@ test('an empty `scripts` block gets the entry and keeps its place', () => {
 	assert.equal(text, `{\n  "name": "fx",\n  "scripts": {\n    "gates": "${CMD}"\n  },\n  "license": "MIT"\n}\n`);
 });
 
-test('a different existing `gates` script is the host\'s: a note, and --force leaves it too', () => {
+test("a different existing `gates` script is the host's: a note, and --force leaves it too", () => {
 	const before = `${JSON.stringify({ name: 'fx', scripts: { gates: 'mine', test: 'x' } }, null, 2)}\n`;
 	for (const args of [[], ['--force']]) {
 		const r = run(before, ...args);
@@ -98,4 +102,22 @@ test('--dry-run writes nothing and prints the line the real run prints, with WOU
 	const line = (s) => /^.*package\.json: (?:added|WOULD add) .*$/m.exec(s)?.[0];
 	assert.ok(line(dry));
 	assert.equal(line(dry), line(real).replace(': added ', ': WOULD add '));
+});
+
+// Measured: pnpm 10.33 and 12.27 refuse `add --exact` and take `--save-exact`; npm takes `--save-exact`; bun,
+// yarn 1 and yarn berry take `--exact`. The oxc-parser pin sends every drift host through this command.
+test('addCommand pins an exact version with the flag each package manager accepts', async () => {
+	const { addCommand } = await import('../lib/pkg-json.js');
+	const { PMS } = await import('../lib/plan.js');
+	const want = {
+		bun: 'bun add -D --exact oxc-parser@1.2.3',
+		pnpm: 'pnpm add -D --save-exact oxc-parser@1.2.3',
+		yarn: 'yarn add -D --exact oxc-parser@1.2.3',
+		npm: 'npm i -D --save-exact oxc-parser@1.2.3',
+	};
+	assert.deepEqual(PMS.map((p) => p.name).sort(), Object.keys(want).sort());
+	for (const pm of PMS) {
+		assert.equal(addCommand(pm, ['oxc-parser@1.2.3'], { exact: true }), want[pm.name], pm.name);
+		assert.equal(addCommand(pm, ['a', 'b']), pm.name === 'npm' ? 'npm i -D a b' : `${pm.name} add -D a b`, pm.name);
+	}
 });

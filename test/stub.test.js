@@ -77,7 +77,7 @@ function host(yml, { tracked = false } = {}) {
 }
 const yml = (dir) => readFileSync(join(dir, 'lefthook.yml'), 'utf8');
 
-test('an untracked stub is replaced by the installer\'s own lefthook.yml, and the note says so', () => {
+test("an untracked stub is replaced by the installer's own lefthook.yml, and the note says so", () => {
 	const dir = host(STUB);
 	const out = run(dir, 'init');
 	assert.match(out, /\+ lefthook\.yml$/m, 'listed as written, not as appended to');
@@ -116,17 +116,17 @@ test('--no-lefthook leaves the stub alone', () => {
 	assert.equal(yml(dir), STUB);
 });
 
-test('an owner\'s own all-comment lefthook.yml, without the stub\'s first line, is appended to as before', () => {
+test("an owner's own all-comment lefthook.yml, without the stub's first line, is appended to as before", () => {
 	const own = '# hooks for this repo go here\n# (none yet)\n';
 	const dir = host(own);
 	const out = run(dir, 'init');
 	assert.doesNotMatch(out, /example stub/);
 	assert.match(out, /lefthook\.yml \(\+ /);
-	assert.ok(yml(dir).startsWith(own), 'the owner\'s lines stay on top');
+	assert.ok(yml(dir).startsWith(own), "the owner's lines stay on top");
 	assert.match(yml(dir), /^pre-push:/m);
 });
 
-test('a lefthook.yml that carries the stub\'s first line and defines a hook is appended to as before', () => {
+test("a lefthook.yml that carries the stub's first line and defines a hook is appended to as before", () => {
 	const mine = `${STUB}\npre-commit:\n  commands:\n    mine:\n      run: echo mine\n`;
 	const dir = host(mine);
 	const out = run(dir, 'init');

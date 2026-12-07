@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { OXC_PARSER } from '../lib/plan.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8' });
@@ -14,10 +15,7 @@ const run = (cwd, ...a) => execFileSync(process.execPath, [CLI, ...a], { cwd, en
 
 function fixture({ pkg = {}, tsconfig = false } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-fixhost-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2));
 	writeFileSync(join(dir, 'eslint.config.js'), 'export default [];\n');
 	if (tsconfig) writeFileSync(join(dir, 'tsconfig.json'), '{}\n');
 	git(dir, 'init', '-q');
@@ -50,13 +48,9 @@ test('tsconfig still derives tsc --noEmit, and a typecheck script still wins', (
 	assert.doesNotMatch(outB, /no type-check gate was derived/);
 });
 
-const DRIFT_FILES = [
-	'scripts/test-clone-allowlist.json',
-	'scripts/type-laundering-allowlist.json',
-	'scripts/lib/ts-decls.mjs',
-];
+const DRIFT_FILES = ['scripts/test-clone-allowlist.json', 'scripts/type-laundering-allowlist.json', 'scripts/lib/ts-decls.mjs'];
 
-test('without the typescript package, --all copies no file of an absent gate and the note names only installed gates', () => {
+test('without the oxc-parser package, --all copies no file of an absent gate and the note names only installed gates', () => {
 	const dir = fixture();
 	const out = run(dir, 'init', '--all');
 	for (const f of DRIFT_FILES) assert.equal(existsSync(join(dir, f)), false, `${f} must not be copied`);
@@ -65,8 +59,8 @@ test('without the typescript package, --all copies no file of an absent gate and
 	assert.doesNotMatch(out, /`mirrors` has no baseline/);
 });
 
-test('with the typescript package, --all copies them and the note names all gates', () => {
-	const dir = fixture({ pkg: { devDependencies: { typescript: '^5.0.0' } } });
+test('with the oxc-parser package, --all copies them and the note names all gates', () => {
+	const dir = fixture({ pkg: { devDependencies: { typescript: '^5.0.0', 'oxc-parser': OXC_PARSER } } });
 	const out = run(dir, 'init', '--all');
 	for (const f of DRIFT_FILES) assert.equal(existsSync(join(dir, f)), true, `${f} must be copied`);
 	assert.match(out, /ratchet gates \(test-clones, type-laundering, breakpoints\)/);

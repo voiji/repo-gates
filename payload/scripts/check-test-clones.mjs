@@ -21,9 +21,9 @@
  * every run where it can only go down.
  *
  * WHAT COUNTS AS A CLONE.  A class, function, or `const f = (…) => …` under
- * the test tree whose NORMALISED body — re-printed from the TypeScript AST
- * with comments removed and whitespace collapsed, exactly the normalisation
- * `check-mirrors.mjs` compares by — is character-identical to another one's.
+ * the test tree whose NORMALISED body (re-printed from the syntax tree with
+ * comments removed and whitespace collapsed, exactly the normalisation
+ * `check-mirrors.mjs` compares by) is character-identical to another one's.
  * A family of n such declarations contributes n-1 "excess" copies; one of
  * them is the original.
  *
@@ -48,12 +48,12 @@
  * `MIN_BODY` below is a constant, not a measured fact about any one repo, so
  * adjust it for a host repo's own test style.
  *
- * WHY NOT jscpd. It is token-based, needs a config file and — the deciding
- * point — a new devDependency. `typescript` is already installed if a repo
- * ships `.ts`, and `scripts/lib/ts-decls.mjs` already produces exactly
- * "normalised declaration body" strings for `check-mirrors.mjs`; this gate is
- * a `Map` over them. ast-grep is structural but matches patterns WITHIN a file
- * and expresses no cross-file grouping, and would add a platform binary.
+ * WHY NOT jscpd. It is token-based and needs a config file, and its tokens
+ * are not the declarations this gate counts. `scripts/lib/ts-decls.mjs`
+ * already produces exactly "normalised declaration body" strings for
+ * `check-mirrors.mjs` (with `oxc-parser`, the one parser the three syntax
+ * gates share); this gate is a `Map` over them. ast-grep is structural but
+ * matches patterns WITHIN a file and expresses no cross-file grouping.
  *
  * WHAT IT IS BLIND TO — say it, do not let the green tick imply more:
  *   - Copies that differ by one identifier. The comparison is deliberately
@@ -73,10 +73,46 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
-import { writeDecision } from './lib/ratchet.mjs';
+import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 import { isTestFile } from './lib/repo-root.mjs';
-import { bodyOf, declarationsOf, parse, ROOT, trackedFiles } from './lib/ts-decls.mjs';
+const {
+	bodyOf,
+	declarationsOf,
+	isFunctionOrClass,
+	lineOf,
+	parse,
+	ROOT,
+	startOf,
+	trackedFiles,
+} = await loadTsDecls();
+
+/**
+ * Load scripts/lib/ts-decls.mjs and REFUSE one of another version. It and the
+ * three parser checks are one unit (see TS_DECLS_VERSION there). A check with a
+ * library of another version fails to link on a missing export, crashes, or
+ * reads every tree as empty and passes. So the library is loaded here, where a
+ * failure can be caught, and asked for its version. This function is the same,
+ * byte for byte, in check-mirrors.mjs, check-test-clones.mjs and
+ * check-type-laundering.mjs.
+ */
+async function loadTsDecls() {
+	const broken = (why) => {
+		console.error(`BROKEN  ${why}`);
+		console.error('  scripts/lib/ts-decls.mjs, check-mirrors.mjs, check-test-clones.mjs and');
+		console.error('  check-type-laundering.mjs are one unit and must come from the same repo-gates');
+		console.error('  version. Fix: re-run the repo-gates installer with');
+		console.error('  `--refresh scripts/lib/ts-decls.mjs`, which refreshes all four, then read `git diff`.');
+		process.exit(1);
+	};
+	let lib;
+	try {
+		lib = await import('./lib/ts-decls.mjs');
+	} catch (err) {
+		broken(`scripts/lib/ts-decls.mjs does not load (${err instanceof Error ? err.message.split('\n')[0] : String(err)}).`);
+	}
+	if (lib.TS_DECLS_VERSION !== 2) broken(`scripts/lib/ts-decls.mjs is version ${lib.TS_DECLS_VERSION ?? 'none'}; this check needs version 2.`);
+	return lib;
+}
 
 const ALLOWLIST = 'scripts/test-clone-allowlist.json';
 const MIN_BODY = 300;
@@ -93,25 +129,19 @@ if (allow.minBody !== MIN_BODY) {
 	process.exit(1);
 }
 
-/** Declarations worth comparing: the things a test file copies wholesale. */
-function isSubject(node) {
-	if (ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node)) return true;
-	return (
-		ts.isVariableDeclaration(node) && !!node.initializer && ts.isFunctionLike(node.initializer)
-	);
-}
-
 const families = new Map();
 let scanned = 0;
 
 for (const rel of trackedFiles(isTestFile)) {
 	const sf = parse(rel);
 	for (const { name, node } of declarationsOf(sf)) {
-		if (!isSubject(node)) continue;
+		// Declarations worth comparing: the things a test file copies wholesale
+		// (a class, a function, a `const f = (…) => …`).
+		if (!isFunctionOrClass(node)) continue;
 		const body = bodyOf(node, sf);
 		if (!body || body.length < MIN_BODY) continue;
 		scanned++;
-		const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+		const line = lineOf(sf, startOf(node));
 		if (!families.has(body)) families.set(body, []);
 		families.get(body).push({ rel, line, name });
 	}
@@ -156,14 +186,34 @@ for (const [body, members] of families) {
 // comment in check-breakpoints.mjs. A repo with no duplicated test helpers at
 // all (a small or disciplined test tree) is not a broken scanner; a seeded
 // repo whose families all vanish in one commit almost certainly is.
-if (familyCount === 0 && Object.keys(allow.perLabel).length > 0) {
+//
+// THE COST, stated: a seeded allowlist whose every family was really collapsed meets
+// this die too, and that is the outcome the ratchet exists to drive. The way out is
+// explicit, on a clean tree, with the reason written into the allowlist's `note`:
+//
+//     node scripts/check-test-clones.mjs --write --accept-empty="<why>"
+const EMPTY_FLAG = '--accept-empty';
+const emptyReason = acceptEmptyReason(process.argv, {
+	flag: EMPTY_FLAG,
+	why: 'no test clone is left',
+	recordedIn: ALLOWLIST,
+});
+if (emptyReason !== null && familyCount > 0) {
+	console.error(`${EMPTY_FLAG} is for a scan that found ZERO duplicate declarations, and this one found ${familyCount} families.`);
+	process.exit(1);
+}
+if (familyCount === 0 && Object.keys(allow.perLabel).length > 0 && emptyReason === null) {
 	console.error('check-test-clones is BROKEN — ZERO duplicate declarations found under the test tree.');
 	console.error('');
 	console.error('Either the AST shape changed, the walk stopped walking, or the test tree');
 	console.error('moved. "Found none" must never read as "found no problem".');
+	console.error('');
+	console.error('If every family really was collapsed, say so out loud, on a clean tree:');
+	console.error(`    node scripts/check-test-clones.mjs --write ${EMPTY_FLAG}="<reason>"`);
+	console.error(`The reason is recorded in the \`note\` field of ${ALLOWLIST}.`);
 	process.exit(1);
 }
-if (familyCount === 0) {
+if (familyCount === 0 && emptyReason === null) {
 	console.log(`test clones: 0 duplicate declarations found among ${scanned} scanned — nothing to hold yet.`);
 	// Nothing was compared with the allowlist, so this run must not read as `ok`
 	// in scripts/gates.sh: a `SKIP: ` last line is a `skip` row there.
@@ -190,21 +240,16 @@ const decision = writeDecision({
 if (decision.write) {
 	const perLabel = {};
 	for (const [key, n] of [...counted].sort()) perLabel[key] = n;
-	writeFileSync(
-		join(ROOT, ALLOWLIST),
-		`${JSON.stringify(
-			{
-				_: allow._,
-				baselineTotal: total,
-				baselineFamilies: familyCount,
-				baselineCommit: decision.stamp,
-				minBody: MIN_BODY,
-				perLabel,
-			},
-			null,
-			'\t',
-		)}\n`,
-	);
+	const record = {
+		_: allow._,
+		baselineTotal: total,
+		baselineFamilies: familyCount,
+		baselineCommit: decision.stamp,
+		minBody: MIN_BODY,
+	};
+	if (emptyReason !== null) record.note = `${EMPTY_FLAG}: ${emptyReason}`;
+	record.perLabel = perLabel;
+	writeFileSync(join(ROOT, ALLOWLIST), `${JSON.stringify(record, null, '\t')}\n`);
 	console.log(`wrote ${ALLOWLIST}: ${total} excess copies in ${familyCount} families.`);
 	process.exit(0);
 }

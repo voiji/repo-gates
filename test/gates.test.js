@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+import { OXC_PARSER } from '../lib/plan.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
 // macOS ships bash 3.2 at /bin/bash, where an empty array under `set -u` is an
@@ -35,10 +36,7 @@ const stamp = (dir) => join(dir, '.git', 'gates-ok');
 /** A scratch repo; no linter, so the gate set is `ci-skips test` and needs no network. */
 function scratch(pkg = {}, files = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-gates-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2));
 	for (const [p, body] of Object.entries(files)) {
 		mkdirSync(dirname(join(dir, p)), { recursive: true });
 		writeFileSync(join(dir, p), body);
@@ -63,10 +61,8 @@ const rewrite = (dir, rel, fn) => {
 	writeFileSync(join(dir, rel), after);
 	return () => writeFileSync(join(dir, rel), before);
 };
-const skipList = (names, whys) => (s) =>
-	s.replace(/^CI_SKIP_NAMES=\(\)$/m, `CI_SKIP_NAMES=(${names})`).replace(/^CI_SKIP_WHY=\(\)$/m, `CI_SKIP_WHY=(${whys})`);
-const addGate = (name, cmd) => (s) =>
-	s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
+const skipList = (names, whys) => (s) => s.replace(/^CI_SKIP_NAMES=\(\)$/m, `CI_SKIP_NAMES=(${names})`).replace(/^CI_SKIP_WHY=\(\)$/m, `CI_SKIP_WHY=(${whys})`);
+const addGate = (name, cmd) => (s) => s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
 
 // ------------------------------------------------------------- the flags ---
 
@@ -190,7 +186,7 @@ test('a gate whose last line is SKIP: is a skip row, recorded and surfaced; a pl
 	assert.match(push.out, /— ok\./);
 });
 
-test('a passing gate\'s NOTICE: lines are printed under its row', () => {
+test("a passing gate's NOTICE: lines are printed under its row", () => {
 	const dir = installed({ scripts: { test: 'echo "NOTICE: ran without the usual server" && echo done' } });
 	const r = sh(dir, GATES, ['--no-stamp']);
 	assert.equal(r.status, 0, r.out);
@@ -223,7 +219,14 @@ test('the shell scrub list is the node scrub list', async () => {
 		.filter((l) => l.startsWith('unset '));
 	assert.equal(line.length, 1, 'git-env.sh carries exactly one `unset` line');
 	const { REDIRECTING } = await import(join(ROOT, 'payload/scripts/lib/git-env.mjs'));
-	assert.deepEqual(line[0].replace(/^unset\s+/, '').trim().split(/\s+/).sort(), [...REDIRECTING].sort());
+	assert.deepEqual(
+		line[0]
+			.replace(/^unset\s+/, '')
+			.trim()
+			.split(/\s+/)
+			.sort(),
+		[...REDIRECTING].sort(),
+	);
 });
 
 // ------------------------------------------------------------- ci-skips ---
@@ -315,15 +318,18 @@ test('ci-skips: look-alike names (check:fix-me, lint:fixtures) and a real lint:c
 	}
 });
 
-test('ci-skips is green on a fresh --all install, with and without the typescript package', () => {
-	for (const devDependencies of [{ vitest: '^2.0.0' }, { vitest: '^2.0.0', typescript: '^5.0.0' }]) {
+test('ci-skips is green on a fresh --all install, with and without the oxc-parser package', () => {
+	for (const devDependencies of [
+		{ vitest: '^2.0.0', typescript: '^5.0.0' },
+		{ vitest: '^2.0.0', typescript: '^5.0.0', 'oxc-parser': OXC_PARSER },
+	]) {
 		const dir = scratch({ devDependencies });
 		const out = init(dir, '--all');
 		assert.doesNotMatch(out, /ci-skips gate is RED/);
 		const r = ciSkips(dir);
 		assert.equal(r.status, 0, r.out);
 		// A check script is copied exactly when its gate row exists.
-		assert.equal(existsSync(join(dir, 'scripts/check-mirrors.mjs')), Boolean(devDependencies.typescript));
+		assert.equal(existsSync(join(dir, 'scripts/check-mirrors.mjs')), Boolean(devDependencies['oxc-parser']));
 	}
 });
 
@@ -364,10 +370,7 @@ test('the CI workflow checks out the pull request head commit, with full history
 	init(dir);
 	// The host's merge commit for a pull_request run was made by no local git,
 	// so it has no hook receipt and the hook-receipts gate cannot pass on it.
-	assert.match(
-		workflow(dir),
-		/uses: actions\/checkout@v4\n\s+with:\n(?:\s+.*\n)*?\s+ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}\n/,
-	);
+	assert.match(workflow(dir), /uses: actions\/checkout@v4\n\s+with:\n(?:\s+.*\n)*?\s+ref: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}\n/);
 	assert.match(workflow(dir), /^\s+fetch-depth: 0$/m);
 });
 

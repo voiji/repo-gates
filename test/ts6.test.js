@@ -85,7 +85,10 @@ test('TypeScript 5 with no `types`: @types/node loads by itself, so there is no 
 	const json = plan(dir);
 	assert.equal(tsRow(dir), undefined, JSON.stringify(tsRows(json)));
 	assert.equal(json.detected.nodeTypesLoaded, true);
-	assert.equal(json.missingPackages.find((m) => m.part === 'node-types'), undefined);
+	assert.equal(
+		json.missingPackages.find((m) => m.part === 'node-types'),
+		undefined,
+	);
 });
 
 test('TypeScript 6 with no `types`: the plan names the tsconfig edit, and the install writes it', () => {
@@ -239,7 +242,10 @@ test('no tsconfig.json: no row; the package absent: the missing-package row stay
 	pkg.devDependencies['@types/node'] = '^22.0.0';
 	writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
 	assert.equal(tsRow(dir).entry, NODE_ENTRY);
-	assert.equal(plan(dir).missingPackages.find((m) => m.part === 'node-types'), undefined);
+	assert.equal(
+		plan(dir).missingPackages.find((m) => m.part === 'node-types'),
+		undefined,
+	);
 
 	// The list already names node: only the package is missing.
 	const named = host({ typescript: '6.0.3', nodeTypes: false, tsconfig: tsconfigOf({ types: ['node'] }) });
@@ -282,14 +288,25 @@ const CASES = [
 	['base types vitest/globals', { tsconfig: '{ "extends": "./base.json", "include": ["probe/**/*.ts"] }\n', files: { 'base.json': tsconfigOf({ types: ['vitest/globals'] }) } }],
 ];
 
-for (const [major, tsDir] of [[5, 'typescript'], [6, 'typescript6']]) {
+for (const [major, tsDir] of [
+	[5, 'typescript'],
+	[6, 'typescript6'],
+]) {
 	test(`measured with a real tsc ${major}: the fact "the installed tests see node types" is what tsc reports, and the planned edit makes it true`, { skip: REAL.skip }, () => {
 		const version = JSON.parse(readFileSync(join(REAL.dir, tsDir, 'package.json'), 'utf8')).version;
 		assert.equal(Number.parseInt(version, 10), major, `${tsDir} is TypeScript ${version}`);
 		for (const [name, { tsconfig, files = {} }] of CASES) {
 			const withInclude = tsconfig.includes('"include"') ? tsconfig : tsconfig.replace(/\n}\n$/, ',\n  "include": ["probe/**/*.ts"]\n}\n');
-			const dir = host({ typescript: `^${major}.0.0`, tsconfig: withInclude, files: { ...files, 'probe/a.ts': 'import { mkdtempSync } from "node:fs";\nimport { tmpdir } from "node:os";\nexport const x: string = mkdtempSync(tmpdir());\n' } });
-			for (const [link, from] of [['typescript', tsDir], ['@types/node', '@types/node'], ['vitest', 'vitest']]) {
+			const dir = host({
+				typescript: `^${major}.0.0`,
+				tsconfig: withInclude,
+				files: { ...files, 'probe/a.ts': 'import { mkdtempSync } from "node:fs";\nimport { tmpdir } from "node:os";\nexport const x: string = mkdtempSync(tmpdir());\n' },
+			});
+			for (const [link, from] of [
+				['typescript', tsDir],
+				['@types/node', '@types/node'],
+				['vitest', 'vitest'],
+			]) {
 				mkdirSync(dirname(join(dir, 'node_modules', link)), { recursive: true });
 				symlinkSync(join(REAL.dir, from), join(dir, 'node_modules', link));
 			}
@@ -312,19 +329,27 @@ for (const [major, tsDir] of [[5, 'typescript'], [6, 'typescript6']]) {
 
 // ---------------------------------------------------------------- fix 2: picked mode re-plans ---
 
-test('fix 2: the vitest row appears only with --with-drift, so picked mode re-plans after the layer question', () => {
+test('fix 2: the vitest row appears only with --with-drift, so picked mode asks from the offer object, taken with every package-bringing layer on', () => {
 	const dir = host({ vitest: false, typescript: '5.9.3', tsconfig: tsconfigOf() });
 	const none = plan(dir);
-	assert.equal(none.missingPackages.find((m) => m.id === 'vitest'), undefined, 'no flag: the drift layer is off, so vitest is not missing for anything');
-	assert.equal(none.inferred.packages.find((p) => p.id === 'vitest'), undefined);
+	assert.equal(
+		none.missingPackages.find((m) => m.id === 'vitest'),
+		undefined,
+		'no flag: the drift layer is off, so vitest is not missing for anything',
+	);
+	assert.equal(
+		none.inferred.packages.find((p) => p.id === 'vitest'),
+		undefined,
+	);
 	const drift = plan(dir, ['--with-drift']);
 	const row = drift.missingPackages.find((m) => m.id === 'vitest');
 	assert.equal(row.part, 'drift');
 	assert.equal(drift.inferred.packages.find((p) => p.id === 'vitest').answer, 'skip');
-	// And the skill says to ask again, from the second object.
+	assert.deepEqual(row.layers, ['drift'], 'the row names the layer that brings it, so the skill can offer it beside the layer');
+	// And the skill takes the offer object with that flag on, so the one question holds the vitest row.
 	const s2 = step(2);
-	assert.match(s2, /init <picked layer flags> --plan-json/, 'step 2 runs --plan-json again with the picked layer flags');
-	assert.match(s2.replace(/\s+/g, ' '), /package questions[^.]*from that (second )?object/);
+	assert.match(s2, /init --with-lanes --with-drift --plan-json/, 'step 2 takes the offer object');
+	assert.match(s2.replace(/\s+/g, ' '), /question take the missing packages from this object/);
 	assert.match(s2.replace(/\s+/g, ' '), /`drift`[^.]*`vitest`/);
 });
 
@@ -356,7 +381,11 @@ test('fix 3: the vitest row `leaves` names the temp-dirs parts, and a fresh dry 
 	assert.deepEqual(addedGates, ['temp-dirs']);
 	const leafPaths = row.leaves.filter((l) => /^[\w./-]+\.\w+$/.test(l)).sort();
 	assert.deepEqual(leafPaths, addedFiles, 'every file the dry run adds is named by `leaves`, and `leaves` names no other file');
-	for (const g of addedGates) assert.ok(row.leaves.some((l) => l.includes(g)), `${g} is not named in ${JSON.stringify(row.leaves)}`);
+	for (const g of addedGates)
+		assert.ok(
+			row.leaves.some((l) => l.includes(g)),
+			`${g} is not named in ${JSON.stringify(row.leaves)}`,
+		);
 });
 
 test('fix 3: where Playwright already brings the temp-dirs gate, the vitest row leaves out only the unit helper', () => {
@@ -368,7 +397,10 @@ test('fix 3: where Playwright already brings the temp-dirs gate, the vitest row 
 	const addedFiles = after.wrote.filter((f) => !before.wrote.includes(f));
 	assert.deepEqual(addedFiles, ['tests/helpers/temp-dir.ts']);
 	assert.deepEqual(row.leaves, ['tests/helpers/temp-dir.ts']);
-	assert.deepEqual(after.gates.filter((g) => !before.gates.includes(g)), []);
+	assert.deepEqual(
+		after.gates.filter((g) => !before.gates.includes(g)),
+		[],
+	);
 });
 
 test('fix 3: the skill lets step 3 allow what a row `leaves` names', () => {
@@ -382,8 +414,16 @@ test('fix 4: step 3 runs the dedupe-check row of `gates` after each package, by 
 	const pnpm = plan(host({ lock: 'pnpm-lock.yaml' })).gates.find((g) => g.name === 'dedupe-check');
 	assert.equal(bun.cmd, 'bun dedupe --check');
 	assert.equal(pnpm.cmd, 'pnpm dedupe --check');
-	assert.equal(plan(host({ lock: 'package-lock.json' })).gates.find((g) => g.name === 'dedupe-check'), undefined, 'npm has no such row');
-	assert.equal(plan(host({ lock: 'yarn.lock' })).gates.find((g) => g.name === 'dedupe-check'), undefined, 'yarn has no such row');
+	assert.equal(
+		plan(host({ lock: 'package-lock.json' })).gates.find((g) => g.name === 'dedupe-check'),
+		undefined,
+		'npm has no such row',
+	);
+	assert.equal(
+		plan(host({ lock: 'yarn.lock' })).gates.find((g) => g.name === 'dedupe-check'),
+		undefined,
+		'yarn has no such row',
+	);
 	const s3 = step(3).replace(/\s+/g, ' ');
 	assert.match(s3, /`dedupe-check` row of `gates`/);
 	assert.match(s3, /that row's `cmd`/);

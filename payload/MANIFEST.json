@@ -87,7 +87,7 @@
 		"layer": "core",
 		"gate": true,
 		"prove": {
-			"plant": "seed a ratchet baseline on a branch (node scripts/check-breakpoints.mjs --write --raise-baseline, commit), then `git merge --squash` that branch into main: the stamped commit still exists and is an ancestor of nothing (test/tempdirs.test.js, the squash-merge inversion)",
+			"plant": "seed a ratchet baseline the host has, on a branch: with the drift layer node scripts/check-breakpoints.mjs --write --raise-baseline, with the board layer node scripts/check-review-undone.mjs --write --raise-baseline; commit, then `git merge --squash` that branch into main: the stamped commit still exists and is an ancestor of nothing (test/tempdirs.test.js and test/board.test.js, the squash-merge inversion)",
 			"expectRed": "EXISTS but is NOT REACHABLE from HEAD"
 		}
 	},
@@ -107,6 +107,15 @@
 		"prove": {
 			"plant": "a gate row whose script (scripts/check-browser.mjs) has an `import … from '@playwright/test'` statement, not named in CI_SKIP_NAMES",
 			"expectRed": "a gate that launches a browser is NOT in CI_SKIP_NAMES"
+		}
+	},
+	{
+		"payload": "scripts/check-docledger.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "with --with-docledger and refs/remotes/origin/HEAD set, a stub docledger-check first on PATH that exits 1, as docledger does for a blocking finding, no receipt or a stale receipt (test/docledger.test.js)",
+			"expectRed": "docledger: FAIL, docledger-check --verify-receipt exited 1."
 		}
 	},
 	{
@@ -324,7 +333,6 @@
 		"layer": "lanes-e2e",
 		"gate": false
 	},
-
 	{
 		"payload": "scripts/lib/ts-decls.mjs",
 		"layer": "core",

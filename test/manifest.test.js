@@ -5,7 +5,7 @@ import './lib/home.js';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { readdirSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -110,4 +110,10 @@ test('sync is not a command: it gets the usage every unknown command gets, and t
 		assert.equal(r.stderr, "unknown command 'sync'. Try: repo-gates init\n");
 	}
 	assert.doesNotMatch(spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' }).stdout, /sync --/);
+});
+
+test('the manifest file has no blank line between rows', () => {
+	const text = readFileSync(MANIFEST_PATH, 'utf8');
+	const blank = text.split('\n').flatMap((l, i) => (l.trim() === '' && i < text.split('\n').length - 1 ? [i + 1] : []));
+	assert.deepEqual(blank, [], `blank line(s) at ${blank.join(', ')}`);
 });

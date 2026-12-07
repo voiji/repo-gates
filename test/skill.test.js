@@ -34,8 +34,7 @@ const PAYLOAD_FILES = execFileSync('git', ['ls-files', 'payload'], { cwd: ROOT, 
 const PAYLOAD_TEXT = PAYLOAD_FILES.map((f) => readFileSync(join(ROOT, 'payload', f), 'utf8')).join('\n');
 
 /** Shell code in the skill: fenced sh blocks (a list item indents them) and inline backtick spans. */
-const fenced = (text, lang = 'sh') =>
-	[...text.matchAll(new RegExp(`^ *\`\`\`${lang}\n([\\s\\S]*?)^ *\`\`\`$`, 'gm'))].map((m) => m[1]).join('\n');
+const fenced = (text, lang = 'sh') => [...text.matchAll(new RegExp(`^ *\`\`\`${lang}\n([\\s\\S]*?)^ *\`\`\`$`, 'gm'))].map((m) => m[1]).join('\n');
 const spans = (text) => [...text.matchAll(/`([^`\n]+)`/g)].map((m) => m[1]);
 
 test('the skill has its frontmatter: name setup-gates, equal to its directory name, and a description that says when to use it', () => {
@@ -64,10 +63,30 @@ test('every reference file the skill links exists, and every reference file is l
 
 /** Flags of the other tools the skill drives, by tool, so a flag that is in none of these, nor in repo-gates, nor in a payload script is a typo. */
 const OTHER_FLAGS = {
-	git: ['--porcelain', '--untracked-files', '--verify', '--git-dir', '--git-common-dir', '--show-scope', '--show-origin', '--get', '--path-format', '--git-path', '--short', '--show-toplevel', '--format', '--no-local', '--hard', '--no-ff', '--no-verify', '--unset', '--squash'],
-	bd: ['--prefix', '--non-interactive', '--skip-hooks', '--version', '--beads'],
+	git: [
+		'--porcelain',
+		'--untracked-files',
+		'--verify',
+		'--git-dir',
+		'--git-common-dir',
+		'--show-scope',
+		'--show-origin',
+		'--get',
+		'--path-format',
+		'--git-path',
+		'--short',
+		'--show-toplevel',
+		'--format',
+		'--no-local',
+		'--hard',
+		'--no-ff',
+		'--no-verify',
+		'--unset',
+		'--squash',
+	],
+	bd: ['--prefix', '--non-interactive', '--skip-hooks', '--version', '--beads', '--json'],
 	bun: ['--frozen-lockfile'],
-	oxlint: ['--deny-warnings'],
+	oxlint: ['--deny-warnings', '--fix'],
 	shell: ['--help'],
 	// `--strict` is `--strictPort` cut at its capital by flagsIn.
 	vite: ['--port', '--strictPort', '--strict'],
@@ -81,7 +100,9 @@ test('every flag the skill names exists: repo-gates flags in its --help, the oth
 	const problems = [];
 	for (const { f, text } of DOCS) {
 		// A line that runs the installer: each flag on it must be one the installer documents.
-		for (const line of fenced(text).split('\n').filter((l) => l.includes('bin/repo-gates.js'))) {
+		for (const line of fenced(text)
+			.split('\n')
+			.filter((l) => l.includes('bin/repo-gates.js'))) {
 			// From the installer to the end of its command: the next redirect, pipe or list operator.
 			const args = line.slice(line.indexOf('bin/repo-gates.js')).split(/\s(?:[<>|;]|&&|2>)/)[0];
 			for (const flag of flagsIn(args)) if (!has(HELP, flag)) problems.push(`${f}: \`${flag}\` on an installer line is not in repo-gates --help: ${line.trim()}`);
@@ -93,10 +114,14 @@ test('every flag the skill names exists: repo-gates flags in its --help, the oth
 	assert.deepEqual(problems, []);
 });
 
-test('every environment variable the skill names is read by bin/ or lib/, or is one of the skill\'s own, declared in its Variables table', () => {
+test("every environment variable the skill names is read by bin/ or lib/, or is one of the skill's own, declared in its Variables table", () => {
 	const declared = new Set([.../## Variables\n([\s\S]*?)\n## /.exec(SKILL)[1].matchAll(/^\| `([A-Z][A-Z0-9_]*)` \|/gm)].map((m) => m[1]));
 	assert.ok(declared.has('REPO_GATES_DIR') && declared.has('BASE'), 'the Variables table was read wrong');
-	assert.deepEqual([...declared].filter((v) => v.endsWith('_DIR') && v !== 'REPO_GATES_DIR'), [], 'the skill needs no checkout of another project');
+	assert.deepEqual(
+		[...declared].filter((v) => v.endsWith('_DIR') && v !== 'REPO_GATES_DIR'),
+		[],
+		'the skill needs no checkout of another project',
+	);
 	const named = new Set();
 	for (const { text } of DOCS) {
 		const code = `${fenced(text)}\n${spans(text).join('\n')}`;
@@ -105,9 +130,13 @@ test('every environment variable the skill names is read by bin/ or lib/, or is 
 	}
 	const inCode = (n) => new RegExp(`\\b${n}\\b`).test(CODE);
 	const problems = [...named].filter((n) => !declared.has(n) && !inCode(n));
-	assert.deepEqual(problems, [], 'named in the skill, read nowhere in bin/ or lib/, and not declared as the skill\'s own');
+	assert.deepEqual(problems, [], "named in the skill, read nowhere in bin/ or lib/, and not declared as the skill's own");
 	const OWN = ['R', 'LOG', 'MEM', 'P', 'BASE', 'REPO_GATES_DIR', 'HOME']; // the names the skill sets for itself
-	assert.deepEqual([...declared].filter((d) => !OWN.includes(d) && !inCode(d)), [], 'declared in the Variables table, not one of the skill\'s own, and read nowhere in bin/ or lib/');
+	assert.deepEqual(
+		[...declared].filter((d) => !OWN.includes(d) && !inCode(d)),
+		[],
+		"declared in the Variables table, not one of the skill's own, and read nowhere in bin/ or lib/",
+	);
 	for (const d of declared) assert.ok(named.has(d) || ALL.includes(`$${d}`), `${d} is declared in the Variables table but never used`);
 });
 
@@ -135,9 +164,9 @@ const WRITTEN_OUTSIDE_THE_INSTALLER = {
 	'.codex/': 'written by bd init, measured with bd 1.3.4',
 	'.cursor/': 'written by bd init, measured with bd 1.3.4',
 	'AGENTS.md': 'written by bd init (and read by the installer as the process-section doc)',
-	'docs/specs/': 'the host\'s own spec folder, which tailor.md looks for before it adds a line to the process section',
+	'docs/specs/': "the host's own spec folder, which tailor.md looks for before it adds a line to the process section",
 	'docs/plans/': 'the same, for plans',
-	'repo-gates-receipt.md': 'the receipt the skill writes in the host\'s git directory (step 7); a re-run reads it (rerun.md)',
+	'repo-gates-receipt.md': "the receipt the skill writes in the host's git directory (step 7); a re-run reads it (rerun.md)",
 };
 
 /** Tokens shaped like a path that name something else. */
@@ -169,7 +198,11 @@ test('every host path the skill names is shipped in payload/, written by the ins
 		}
 	}
 	assert.deepEqual(problems, [], 'a path that is in no payload file, no installer string, and not listed with a reason');
-	assert.deepEqual([...Object.keys(WRITTEN_OUTSIDE_THE_INSTALLER), ...Object.keys(NOT_PATHS)].filter((k) => !used.has(k)), [], 'listed, but the skill no longer names it: delete the entry');
+	assert.deepEqual(
+		[...Object.keys(WRITTEN_OUTSIDE_THE_INSTALLER), ...Object.keys(NOT_PATHS)].filter((k) => !used.has(k)),
+		[],
+		'listed, but the skill no longer names it: delete the entry',
+	);
 });
 
 test('the prove step maps each installed gate to its manifest row exactly as the installer copies it', () => {
@@ -183,7 +216,7 @@ test('the prove step maps each installed gate to its manifest row exactly as the
 	assert.ok(Object.keys(moved).length >= 1, 'bin/repo-gates.js was read wrong');
 });
 
-test('the gate rows the prove step names by hand are the installer\'s', () => {
+test("the gate rows the prove step names by hand are the installer's", () => {
 	const prove = REFS.find((r) => r.f === 'reference/prove.md').text;
 	const plan = readFileSync(join(ROOT, 'lib', 'plan.js'), 'utf8');
 	for (const [name, file] of [
@@ -202,7 +235,7 @@ test('the skill never tells an agent to run `bunx --bun` (the installer writes p
 	assert.match(PLAN_EXEC, /exec: 'bunx'/);
 });
 
-test('every package the preflight names as a prerequisite is one the installer\'s notes name', () => {
+test("every package the preflight names as a prerequisite is one the installer's notes name", () => {
 	const preflight = REFS.find((r) => r.f === 'reference/preflight.md').text;
 	const named = ['@types/node', 'bun-types', '@types/bun'];
 	for (const pkg of named) {
@@ -211,11 +244,11 @@ test('every package the preflight names as a prerequisite is one the installer\'
 	}
 	// And the other way: the node-types note's own package list is the one the preflight checks.
 	const note = /Add `@types\/node` as a dev dependency[\s\S]*?bun-types[\s\S]*?@types\/bun/.exec(BIN);
-	assert.ok(note, 'the installer\'s node-types note was read wrong');
+	assert.ok(note, "the installer's node-types note was read wrong");
 });
 
-test('the skill\'s step 3 acts on the installer\'s biome note: its command and its files.includes entry are in the note', () => {
-	assert.ok(BIN.includes('biome check --write'), 'the installer\'s biome note no longer carries the format command');
+test("the skill's step 3 acts on the installer's biome note: its command and its files.includes entry are in the note", () => {
+	assert.ok(BIN.includes('biome check --write'), "the installer's biome note no longer carries the format command");
 	assert.ok(readFileSync(join(ROOT, 'lib', 'hostedit.js'), 'utf8').includes("arrayEntry('files.includes'"), 'the biome host-files line no longer names files.includes');
 	const step3 = /## Step 3[\s\S]*?## Step 4/.exec(SKILL)[0];
 	assert.match(step3, /`biome:` note/);
@@ -224,9 +257,9 @@ test('the skill\'s step 3 acts on the installer\'s biome note: its command and i
 	assert.match(step3.replace(/\s+/g, ' '), /`NOT edited \(…\)\. Add: …`/);
 });
 
-test('the skill acts on the installer\'s oxlint note: the marker and the ignorePatterns key are in the note, and the plan and the comm check name the edit', () => {
+test("the skill acts on the installer's oxlint note: the marker and the ignorePatterns key are in the note, and the plan and the comm check name the edit", () => {
 	const lib = readFileSync(join(ROOT, 'lib', 'oxlint.js'), 'utf8');
-	for (const needle of ['\'ignorePatterns\'', 'oxlint config: the `ignorePatterns` entries']) assert.ok(lib.includes(needle), `the installer's oxlint line no longer carries ${needle}`);
+	for (const needle of ["'ignorePatterns'", 'oxlint config: the `ignorePatterns` entries']) assert.ok(lib.includes(needle), `the installer's oxlint line no longer carries ${needle}`);
 	const step2 = /## Step 2[\s\S]*?## Step 3/.exec(SKILL)[0];
 	const step3 = /## Step 3[\s\S]*?## Step 4/.exec(SKILL)[0];
 	assert.match(step2.replace(/\s+/g, ' '), /`NOT edited` line under `host files:`/);
@@ -252,7 +285,11 @@ test('the red-arm manifest the seed step describes lists exactly the fields the 
 		if (sub) assert.ok(new RegExp(`\\b${sub}\\b`).test(recorder), `seed.md documents ${field}, which the recorder never reads`);
 	}
 	const read = new Set([...recorder.matchAll(/manifest\.(\w+)/g)].map((m) => m[1]).filter((n) => n !== 'json'));
-	for (const top of read) assert.ok(documented.some((d) => d.split('.')[0] === top), `the recorder reads manifest.${top} and seed.md does not list it`);
+	for (const top of read)
+		assert.ok(
+			documented.some((d) => d.split('.')[0] === top),
+			`the recorder reads manifest.${top} and seed.md does not list it`,
+		);
 });
 
 // Claims the skill makes about the code, held mechanically.
@@ -267,10 +304,7 @@ test('the "This project" template names no directory the repository may lack', (
 test('the vitest setup snippet in tailor.md is printed already formatted: three lines, a blank line before the call', () => {
 	const tailor = REFS.find((r) => r.f === 'reference/tailor.md').text;
 	const snippet = fenced(tailor, 'ts').split('// tests/e2e/global-setup.ts')[0];
-	assert.equal(
-		snippet.trim(),
-		'import { afterAll } from "vitest";\nimport { dropTempDirs } from "../helpers/temp-dir";\n\nafterAll(dropTempDirs);',
-	);
+	assert.equal(snippet.trim(), 'import { afterAll } from "vitest";\nimport { dropTempDirs } from "../helpers/temp-dir";\n\nafterAll(dropTempDirs);');
 	assert.ok(PAYLOAD_FILES.includes('tests/helpers/temp-dir.ts'), 'the helper the snippet imports is not shipped');
 	assert.match(PAYLOAD_TEXT, /export (async )?function dropTempDirs|export const dropTempDirs/);
 });
@@ -290,14 +324,17 @@ test('the seed how-to names the lease form the lease script documents, and the r
 	const gate = readFileSync(join(ROOT, 'payload', 'scripts', 'check-red-arms.mjs'), 'utf8');
 	assert.match(gate, /exists, so there is nothing to seed around/);
 	assert.match(gate, /check-red-arms FAILED\./);
-	for (const [f, text] of [['SKILL.md', SKILL], ['reference/seed.md', seed]]) {
+	for (const [f, text] of [
+		['SKILL.md', SKILL],
+		['reference/seed.md', seed],
+	]) {
 		assert.ok(text.includes('not seeded: no red arm recorded'), `${f} lacks the shared wording`);
 		assert.ok(text.includes('check-red-arms') && /FAILED/.test(text), `${f} does not say the exit 1 / FAILED line is not red`);
 	}
 });
 
 test('step 2 and step 3 carry the rehearsal and lefthook-box sentences', () => {
-	assert.match(SKILL, /the clone has no `node_modules`[^.]*typescript major/);
+	assert.match(SKILL, /the clone has no `node_modules`[^.]*`oxc-parser` version/);
 	assert.match(SKILL, /core\.hooksPath is set locally to … Skipping hook sync/);
 	assert.match(SKILL, /not\s+an error/);
 });
@@ -312,7 +349,7 @@ test('prove.md: the green-seen rule, the stamp-first check-gates order, and the 
 	assert.match(readFileSync(join(ROOT, 'payload', 'scripts', 'check-breakpoints.mjs'), 'utf8'), /`breakpoints: \$\{/);
 });
 
-test('step 1d says bd\'s shims in the default hooks dir are chained, and a bd shim with lines outside its section is refused', () => {
+test("step 1d says bd's shims in the default hooks dir are chained, and a bd shim with lines outside its section is refused", () => {
 	const m = /\*\*1d\.[\s\S]*?\*\*1e\./.exec(SKILL);
 	assert.ok(m, 'step 1d not found');
 	const text = m[0].replace(/\s+/g, ' ');
@@ -321,11 +358,14 @@ test('step 1d says bd\'s shims in the default hooks dir are chained, and a bd sh
 	assert.match(text, /except lefthook's own wrapper/);
 });
 
-test('the skill\'s package manager table (lockfiles, install, frozen, run, exec) equals PMS in lib/plan.js, row by row and in order', () => {
+test("the skill's package manager table (lockfiles, install, frozen, run, exec) equals PMS in lib/plan.js, row by row and in order", () => {
 	const table = /^\| manager \|[^\n]*\n\|[-| ]+\|\n((?:\|.*\n)+)/m.exec(SKILL);
 	assert.ok(table, 'the package manager table in SKILL.md was read wrong');
 	const cell = (c) => c.trim().replace(/^`|`$/g, '');
-	const rows = table[1].split('\n').filter(Boolean).map((r) => r.split('|').slice(1, -1).map(cell));
+	const rows = table[1]
+		.split('\n')
+		.filter(Boolean)
+		.map((r) => r.split('|').slice(1, -1).map(cell));
 	assert.deepEqual(
 		rows,
 		PMS.map((p) => [p.name, p.locks.join(', '), p.install, p.frozen, p.run, p.exec]),
@@ -337,13 +377,14 @@ test('the skill\'s package manager table (lockfiles, install, frozen, run, exec)
 test('no line of the skill tells an agent to run a bun or bunx command unconditionally, bar the listed lines', () => {
 	// Each allowed line is named by a distinctive fragment and the reason it may name bun.
 	const ALLOWED = {
-		'| bun | bun.lock, bun.lockb |': 'the per-manager table row: bun\'s own commands, checked against PMS',
+		'| bun | bun.lock, bun.lockb |': "the per-manager table row: bun's own commands, checked against PMS",
 		'bun-types': 'a package name that satisfies node types, a fact about the package',
 		'@types/bun': 'the same',
 	};
 	// A known subcommand anywhere it is not part of a longer word (prose, list items and `run:` lines included), and any
 	// `bun <word>` or `bunx` straight after a backtick, a `$ ` prompt or a shell joiner. A line that merely starts with "bun" is not a command.
-	const KNOWN = /(?<![\w@/-])(?:bun\s+(?:install|i|run|add|remove|rm|dedupe|x|create|init|pm|why|audit|patch|test|dev|update|build|link|unlink|publish|exec|outdated|upgrade|ci|repl|info)\b|bun\s+(?:-|\.)|bunx\b)/;
+	const KNOWN =
+		/(?<![\w@/-])(?:bun\s+(?:install|i|run|add|remove|rm|dedupe|x|create|init|pm|why|audit|patch|test|dev|update|build|link|unlink|publish|exec|outdated|upgrade|ci|repl|info)\b|bun\s+(?:-|\.)|bunx\b)/;
 	const COMMAND = /(?:[`|;&(]|\$\s)\s*(?:bunx\b|bun\s+[a-z])/;
 	const problems = [];
 	for (const { f, text } of DOCS) {

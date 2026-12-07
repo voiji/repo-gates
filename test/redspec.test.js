@@ -136,8 +136,7 @@ row('testMatch as an array of a glob and a regex', {
 });
 
 row('testDir per project in `projects`: every project dir is scanned', {
-	config:
-		"export default {\n\tprojects: [\n\t\t{ name: 'desktop', testDir: './desktop', testMatch: '*.pw.ts' },\n\t\t{ name: 'mobile', testDir: './mobile', testMatch: '*.pw.ts' },\n\t],\n};\n",
+	config: "export default {\n\tprojects: [\n\t\t{ name: 'desktop', testDir: './desktop', testMatch: '*.pw.ts' },\n\t\t{ name: 'mobile', testDir: './mobile', testMatch: '*.pw.ts' },\n\t],\n};\n",
 	claim: 'desktop/a.pw.ts',
 	find: ['mobile/b.pw.ts'],
 	decoys: ['mobile/helper.ts', 'tests/e2e/c.spec.ts'],
@@ -151,8 +150,7 @@ row('testDir without testMatch: Playwright default pattern, .spec and .test file
 });
 
 row('testMatch inside a comment or a string elsewhere is not a key', {
-	config:
-		"// testDir: './old'\n/* testMatch: 'old.ts' */\nexport default { testDir: './new', note: 'testDir: ./nope', testMatch: '**/*.new.ts' };\n",
+	config: "// testDir: './old'\n/* testMatch: 'old.ts' */\nexport default { testDir: './new', note: 'testDir: ./nope', testMatch: '**/*.new.ts' };\n",
 	claim: 'new/a.new.ts',
 	find: ['new/b.new.ts'],
 	decoys: ['old/c.old.ts', 'nope/d.new.ts'],

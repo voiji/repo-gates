@@ -90,7 +90,10 @@ const hostPath = (row) => {
 	if (row.payload.startsWith('hooks/block-owed')) return `.claude/${row.payload}`;
 	return row.payload;
 };
-const layerFiles = (layer) => ROWS.filter((r) => r.layer === layer).map(hostPath).filter(Boolean);
+const layerFiles = (layer) =>
+	ROWS.filter((r) => r.layer === layer)
+		.map(hostPath)
+		.filter(Boolean);
 
 const LANES = layerFiles('lanes-e2e');
 const BOARD = layerFiles('board');
@@ -231,7 +234,7 @@ test('row 9, a re-run with no flag on a host with all four layers: each layer is
 	assert.equal(git(dir, 'status', '--porcelain'), '', 'and changes none');
 });
 
-test('row 9b, a re-run with --force and no flag regenerates the gate set with every layer\'s rows still in it', () => {
+test("row 9b, a re-run with --force and no flag regenerates the gate set with every layer's rows still in it", () => {
 	const dir = allLayers();
 	const rows = (d) => /^NAMES=\((.*)\)$/m.exec(read(d, 'scripts/gates.sh'))[1];
 	const before = rows(dir);
@@ -347,7 +350,7 @@ test('M1: the ai layer on a legacy Playwright host registers no lane-first-guard
 	assert.match(read(dir, 'CLAUDE.md'), /## Parallel lanes/);
 });
 
-test('L1: a host that deleted the lanes marker by hand keeps the lanes and e2e text in CLAUDE.md while the layer\'s other files are on disk', () => {
+test("L1: a host that deleted the lanes marker by hand keeps the lanes and e2e text in CLAUDE.md while the layer's other files are on disk", () => {
 	const dir = host({ playwright: true });
 	ok(dir, ['--with-lanes', '--with-ai']);
 	const doc = read(dir, 'CLAUDE.md');
@@ -355,10 +358,10 @@ test('L1: a host that deleted the lanes marker by hand keeps the lanes and e2e t
 	execFileSync('rm', ['scripts/e2e-lease.sh'], { cwd: dir });
 	const r = ok(dir);
 	assert.match(r.out, /lanes-e2e: not installed/);
-	assert.equal(read(dir, 'CLAUDE.md'), doc, 'the section follows the layer\'s files, not the marker');
+	assert.equal(read(dir, 'CLAUDE.md'), doc, "the section follows the layer's files, not the marker");
 });
 
-test('L1: a host that deleted the board marker by hand keeps the board text in CLAUDE.md while the layer\'s other files are on disk', () => {
+test("L1: a host that deleted the board marker by hand keeps the board text in CLAUDE.md while the layer's other files are on disk", () => {
 	const dir = host({ beads: true });
 	ok(dir, ['--with-board', '--with-ai'], { bd: true });
 	const doc = read(dir, 'CLAUDE.md');
@@ -366,7 +369,7 @@ test('L1: a host that deleted the board marker by hand keeps the board text in C
 	execFileSync('rm', ['scripts/board-sync.mjs'], { cwd: dir });
 	const r = ok(dir, [], { bd: true });
 	assert.match(r.out, /board: not installed/);
-	assert.equal(read(dir, 'CLAUDE.md'), doc, 'the section follows the layer\'s files, not the marker');
+	assert.equal(read(dir, 'CLAUDE.md'), doc, "the section follows the layer's files, not the marker");
 });
 
 /** The installed drift guard, run in `dir` with the borrowed vitest (read-only). Returns the failed-test count. */
@@ -378,7 +381,7 @@ function driftGuardFailures(dir) {
 	return JSON.parse(readFileSync(out, 'utf8')).numFailedTests;
 }
 
-test('M2: a host\'s own LANES.md turns no part on: --with-ai --with-drift writes no lanes or e2e text, and the installed drift guard is green', { skip: NO_VITEST }, () => {
+test("M2: a host's own LANES.md turns no part on: --with-ai --with-drift writes no lanes or e2e text, and the installed drift guard is green", { skip: NO_VITEST }, () => {
 	const dir = host();
 	writeFileSync(join(dir, 'LANES.md'), '# our lanes\nwritten by hand\n');
 	git(dir, 'add', '-A');
@@ -389,7 +392,7 @@ test('M2: a host\'s own LANES.md turns no part on: --with-ai --with-drift writes
 	assert.equal(driftGuardFailures(dir), 0);
 });
 
-test('M2: a host\'s own docs/PARKED.md turns no part on: --with-ai --with-drift writes no board text, and the installed drift guard is green', { skip: NO_VITEST }, () => {
+test("M2: a host's own docs/PARKED.md turns no part on: --with-ai --with-drift writes no board text, and the installed drift guard is green", { skip: NO_VITEST }, () => {
 	const dir = host();
 	mkdirSync(join(dir, 'docs'));
 	writeFileSync(join(dir, 'docs/PARKED.md'), '# parked\nwritten by hand\n');

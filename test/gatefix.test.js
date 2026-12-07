@@ -66,8 +66,7 @@ test('baseline-commits: a null commit beside a non-zero number is red whatever t
 // --- the gates.sh helpers ---
 
 const GATES = 'scripts/gates.sh';
-const addGate = (name, cmd) => (s) =>
-	s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
+const addGate = (name, cmd) => (s) => s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
 const ciSkips = (dir) => node(dir, 'scripts/check-ci-skips.mjs');
 
 function withGate(scripts, cmd) {
