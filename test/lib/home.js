@@ -59,7 +59,10 @@ const home = join(root, 'home');
 mkdirSync(join(home, '.config'), { recursive: true });
 writeFileSync(join(home, '.gitconfig'), '[user]\n\tname = repo-gates test\n\temail = test\n[init]\n\tdefaultBranch = main\n');
 
-for (const [name, rel] of [['ASDF_DATA_DIR', '.asdf'], ['ASDF_CONFIG_FILE', '.asdfrc']]) {
+for (const [name, rel] of [
+	['ASDF_DATA_DIR', '.asdf'],
+	['ASDF_CONFIG_FILE', '.asdfrc'],
+]) {
 	if (!process.env[name] && existsSync(join(realHome, rel))) process.env[name] = join(realHome, rel);
 }
 if (existsSync(join(realHome, '.asdf')) && existsSync(join(realHome, '.tool-versions'))) copyFileSync(join(realHome, '.tool-versions'), join(home, '.tool-versions'));

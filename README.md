@@ -74,7 +74,7 @@ If a layer is already on disk, a re-run keeps it without its flag and prints `<l
 - The measurements for the package managers are hand measurements. The comments of the installer and the preflight notes of the skill record them. They are not test results. The lefthook postinstall script runs on npm 10 and 11, yarn 1.22.22 and bun 1.4.4. On pnpm 11.29.0 and 12.12.0, the script is a blocked build script, and the install exits 1. On pnpm 10.34.9, the install only prints a warning.
 - The tests build hosts for each package manager as files and read what the installer prints. They do not run pnpm, yarn or bun.
 - No repo-gates test ran the `gates.yml` workflow that the installer writes. A host finds out on its first push.
-- The workflow `.github/workflows/test.yml` runs `npm test` on Linux and macOS with Node 22. It passed on both systems on the main branch on 2026-12-05.
+- The workflow `.github/workflows/test.yml` runs `npm run format:check` and `npm test` on Linux and macOS with Node 22. It passed on both systems on the main branch on 2026-12-05, before it ran the format check.
 - The scripts need a POSIX shell. Windows is not a target.
 
 ## What the installer writes in your repository
@@ -515,6 +515,10 @@ If a `.strip-terms` file is present at the repository root, or `REPO_GATES_STRIP
 `npm test` never runs a test that needs a real `bd`, with or without bd installed, so it covers the same tests on every machine. Those tests run `bd init` in scratch repositories and drive the installed gates against them. Each one skips with the reason `needs a real bd: npm run test:all runs it`. Each test file that has such tests prints one line that says how many it left out. A pull request is expected to pass `npm test`.
 
 `npm run test:all` runs every test, the bd ones included. It needs `bd` on the PATH. The suite was measured against bd 1.3.4. To install bd, run `brew install beads`. The source is at https://github.com/gastownhall/beads. On a machine without bd, each bd test fails and does not skip. A full run therefore cannot go green on a machine that cannot run it. The script sets `REPO_GATES_TEST_BD=1`, which is why it needs a POSIX shell. Windows is not a target of this repository. Every test that needs bd takes its skip from `test/lib/bd.js`. If a test file decides the skip alone, `test/bd.test.js` fails.
+
+This repository formats its own code with oxfmt. The configuration is in `.oxfmtrc.json`: tabs, single quotes, and lines up to 200 columns. `npm run format` rewrites the files. `npm run format:check` fails on a file that differs, and CI runs the check. Both need Node `^20.19.0 || >=22.12.0`, the range of oxfmt. The formatter of a host stays the choice of the host: the installer wires the own formatter of the host as a gate.
+
+The configuration leaves out `*.md` (Markdown), `payload/`, `skill/`, `test/fixtures/`, `test/parity/fixtures/` and `package-lock.json`. The installer copies `payload/` into hosts, and the `scripts/repo-gates-files.json` of a host holds a hash of each payload file. A reformat there makes a re-run name each changed file as older than the payload. The fixtures are test input, byte for byte.
 
 ## The /setup-gates skill
 

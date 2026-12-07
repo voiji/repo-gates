@@ -60,7 +60,7 @@ function installedWithLefthook() {
 	return { dir, out: r.stdout };
 }
 
-test('real lefthook: a normal commit gets its Hook-Receipt from lefthook\'s commit-msg hook; --no-verify is red', { skip: lefthookSkip }, () => {
+test("real lefthook: a normal commit gets its Hook-Receipt from lefthook's commit-msg hook; --no-verify is red", { skip: lefthookSkip }, () => {
 	const { dir } = installedWithLefthook();
 	// The hook on disk is lefthook's own, not a test stand-in.
 	const hook = readFileSync(join(dir, '.git/hooks/commit-msg'), 'utf8');
@@ -73,7 +73,7 @@ test('real lefthook: a normal commit gets its Hook-Receipt from lefthook\'s comm
 	assert.equal(trailer(dir, 'HEAD'), 'lefthook', 'the install commit itself is receipted by lefthook');
 
 	commitFile(dir, 'a.txt', 'a normal commit');
-	assert.equal(trailer(dir, 'HEAD'), 'lefthook', 'lefthook\'s commit-msg hook wrote the trailer');
+	assert.equal(trailer(dir, 'HEAD'), 'lefthook', "lefthook's commit-msg hook wrote the trailer");
 	let r = gate(dir);
 	assert.equal(r.status, 0, r.out);
 	assert.match(r.out, new RegExp(`ok  1 commit\\(s\\) after cutoff ${install.slice(0, 8)}, every one carries a Hook-Receipt trailer`));

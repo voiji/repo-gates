@@ -77,7 +77,16 @@ function ensureTemplate() {
 				name: 'fx',
 				version: '1.0.0',
 				scripts: { test: 'echo the-test-script-ran' },
-				devDependencies: { vitest: '^2.0.0', typescript: '^5.0.0', '@playwright/test': '^1.40.0', lefthook: '^1.0.0', oxlint: '^1.0.0', '@oxlint/plugins': '^1.0.0', effect: '^3.0.0', '@biomejs/biome': '^2.5.0' },
+				devDependencies: {
+					vitest: '^2.0.0',
+					typescript: '^5.0.0',
+					'@playwright/test': '^1.40.0',
+					lefthook: '^1.0.0',
+					oxlint: '^1.0.0',
+					'@oxlint/plugins': '^1.0.0',
+					effect: '^3.0.0',
+					'@biomejs/biome': '^2.5.0',
+				},
 			}),
 		);
 		writeFileSync(join(dir, 'tsconfig.json'), '{"compilerOptions":{"strict":true}}\n');
@@ -154,7 +163,10 @@ function readsFormattedSource(dir) {
 	rmSync(join(dir, '.vitest-report.json'), { force: true });
 
 	// ci-skips: a long Playwright import is wrapped over lines by the formatter.
-	writeFileSync(join(dir, 'scripts', 'check-browser.mjs'), "import { chromium, firefox, webkit, devices, request, selectors, errors } from '@playwright/test';\nvoid [chromium, firefox, webkit, devices, request, selectors, errors];\n");
+	writeFileSync(
+		join(dir, 'scripts', 'check-browser.mjs'),
+		"import { chromium, firefox, webkit, devices, request, selectors, errors } from '@playwright/test';\nvoid [chromium, firefox, webkit, devices, request, selectors, errors];\n",
+	);
 	fmt('scripts/check-browser.mjs');
 	const browser = readFileSync(join(dir, 'scripts', 'check-browser.mjs'), 'utf8');
 	assert.match(browser, /^import \{\n/, `the formatter did not wrap the import:\n${browser}`);
@@ -201,7 +213,10 @@ function readsFormattedSource(dir) {
 	const driftPath = join(dir, 'tests', 'drift-referents.test.ts');
 	const drift = readFileSync(driftPath, 'utf8');
 	assert.match(drift, /const ALLOWED_PATHS: Record<string, string> = \{\};/, 'the formatter collapses the empty allowlist: that is the shape under test');
-	writeFileSync(driftPath, drift.replace('const ALLOWED_PATHS: Record<string, string> = {};', 'const ALLOWED_PATHS: Record<string, string> = {\n  "docs/zz-gone.md": "one",\n  "docs/zz-gone.md": "two",\n};'));
+	writeFileSync(
+		driftPath,
+		drift.replace('const ALLOWED_PATHS: Record<string, string> = {};', 'const ALLOWED_PATHS: Record<string, string> = {\n  "docs/zz-gone.md": "one",\n  "docs/zz-gone.md": "two",\n};'),
+	);
 	const report = join(dir, '.vitest-dup.json');
 	spawnSync(VITEST, ['run', 'tests/drift-referents.test.ts', '--reporter=json', `--outputFile=${report}`], { cwd: dir, encoding: 'utf8', env: cleanEnv() });
 	const cases = JSON.parse(readFileSync(report, 'utf8')).testResults.flatMap((f) => f.assertionResults);
@@ -215,7 +230,7 @@ function readsFormattedSource(dir) {
 	// baseline-commits: the remedy names the owner's --write. The owner's import
 	// of the ratchet library is double-quoted now.
 	const owner = readFileSync(join(dir, 'scripts', 'check-breakpoints.mjs'), 'utf8');
-	assert.match(owner, /from "\.\/lib\/ratchet\.mjs"/, 'the formatter did not requote the owner\'s import');
+	assert.match(owner, /from "\.\/lib\/ratchet\.mjs"/, "the formatter did not requote the owner's import");
 	quietGit(dir, 'checkout', '-q', '-b', 'feature');
 	writeFileSync(join(dir, 'app.css'), '@media (min-width: 640px) { a { color: red } }\n');
 	commit('a breakpoint');
@@ -245,7 +260,7 @@ for (const [name, tweak] of Object.entries(VARIANTS)) {
 		const { dir, installed } = installedHost(tweak);
 		assert.ok(installed.length > 60, `${installed.length} installed files: the file list was read wrong`);
 		assert.ok(installed.includes('scripts/check-red-arms.mjs'), 'the installed list lacks a file every all-layers install writes');
-		assert.ok(!installed.some((p) => p.startsWith('.beads/')), '.beads/ is bd\'s, never the installer\'s');
+		assert.ok(!installed.some((p) => p.startsWith('.beads/')), ".beads/ is bd's, never the installer's");
 
 		// As written: no LINT finding. (`format` findings are expected: the files
 		// are plain copies in the payload's style and the host formats them once.)
@@ -325,7 +340,7 @@ for (const script of ['lane.sh', 'e2e-lease.sh']) {
 const NOTE = /^ {4}! biome: every file installed is a plain copy[\s\S]*?(?=\n {4}! |\n\n {2}from now on)/m;
 const noteOf = (out) => NOTE.exec(out)?.[0];
 
-test('the biome note: its command formats what the install wrote, its ignore entry keeps biome off bd\'s files, the whole tree is clean', { skip: bdSkip(NO_MODULES), timeout: 300_000 }, () => {
+test("the biome note: its command formats what the install wrote, its ignore entry keeps biome off bd's files, the whole tree is clean", { skip: bdSkip(NO_MODULES), timeout: 300_000 }, () => {
 	ensureTemplate();
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-biomenote-'));
 	cpSync(template, dir, { recursive: true });
@@ -351,7 +366,10 @@ test('the biome note: its command formats what the install wrote, its ignore ent
 	// Without the entry biome walks .beads (bd's file, in bd's style): the entry is not decoration.
 	execFileSync(BIOME, ['init'], { cwd: dir, stdio: 'ignore', env: cleanEnv() });
 	const bare = biome(dir, ['check'], ['.beads/metadata.json']);
-	assert.ok(bare.found.some((x) => x.file === '.beads/metadata.json'), `biome did not flag bd's own file with no ignore entry:\n${bare.out.slice(0, 1500)}`);
+	assert.ok(
+		bare.found.some((x) => x.file === '.beads/metadata.json'),
+		`biome did not flag bd's own file with no ignore entry:\n${bare.out.slice(0, 1500)}`,
+	);
 
 	const cfg = JSON.parse(readFileSync(join(dir, 'biome.json'), 'utf8'));
 	cfg.files = { ...cfg.files, ...files };
@@ -391,35 +409,39 @@ test('the biome note is not printed on a host that has no biome', () => {
 // glob never selected, so such a commit was clean and `biome-check` was red.
 // The fixer's text comes from lefthookBlocks; the borrowed lefthook runs it.
 const LEFTHOOK = join(NODE_MODULES ?? '', '.bin', 'lefthook');
-test('the pre-commit biome fixer formats and re-stages every kind of file the whole-tree check covers', { skip: bdSkip(NO_MODULES) || (existsSync(LEFTHOOK) ? false : `no lefthook at ${LEFTHOOK}`), timeout: 120_000 }, async () => {
-	const { lefthookBlocks } = await import('../lib/plan.js');
-	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-fixer-'));
-	git(dir, 'init', '-q', '-b', 'main');
-	git(dir, 'config', 'user.email', 'test');
-	git(dir, 'config', 'user.name', 't');
-	execFileSync(BIOME, ['init'], { cwd: dir, stdio: 'ignore', env: cleanEnv() });
-	const block = lefthookBlocks({ pm: { exec: 'npx' }, biome: true, deps: {}, pkgPath: join(dir, 'package.json') }, { lefthook: false })['pre-commit'];
-	assert.ok(block, 'a biome host gets a pre-commit block');
-	writeFileSync(join(dir, 'lefthook.yml'), `${block.replace(/\bnpx biome\b/, BIOME)}\n`);
-	// One file per kind: code, json, markdown, yaml (the last two only biome >= 2.6 formats), a file biome does not know.
-	writeFileSync(join(dir, 'a.ts'), 'export  const a =  1\n');
-	writeFileSync(join(dir, 'b.json'), '{"a":1}\n');
-	writeFileSync(join(dir, 'note.md'), '#  Note\n\n*  item\n');
-	writeFileSync(join(dir, 'c.yml'), 'a:    1\nb:\n      - 2\n');
-	writeFileSync(join(dir, 'run.sh'), '#!/bin/sh\necho   hi\n');
-	git(dir, 'add', '-A');
-	const env = cleanEnv({ PATH: `${join(NODE_MODULES, '.bin')}${delimiter}${process.env.PATH}` });
-	const r = spawnSync(LEFTHOOK, ['run', 'pre-commit'], { cwd: dir, encoding: 'utf8', env });
-	assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-	// What biome handles on this version is formatted AND staged as formatted: nothing is left unstaged.
-	assert.equal(git(dir, 'diff', '--name-only'), '', 'the fixer left an unstaged rewrite: stage_fixed did not re-stage it');
-	const whole = biome(dir, ['check'], ['.']);
-	assert.deepEqual(list(whole.found), [], `whole-tree check after the fixer:\n${whole.out.slice(0, 2000)}`);
-	assert.equal(whole.status, 0, whole.out.slice(-2000));
-	assert.match(readFileSync(join(dir, 'a.ts'), 'utf8'), /^export const a = 1;\n$/);
-	assert.equal(readFileSync(join(dir, 'run.sh'), 'utf8'), '#!/bin/sh\necho   hi\n', 'a file biome does not know is left alone');
-	rmSync(dir, { recursive: true, force: true });
-});
+test(
+	'the pre-commit biome fixer formats and re-stages every kind of file the whole-tree check covers',
+	{ skip: bdSkip(NO_MODULES) || (existsSync(LEFTHOOK) ? false : `no lefthook at ${LEFTHOOK}`), timeout: 120_000 },
+	async () => {
+		const { lefthookBlocks } = await import('../lib/plan.js');
+		const dir = mkdtempSync(join(tmpdir(), 'repo-gates-fixer-'));
+		git(dir, 'init', '-q', '-b', 'main');
+		git(dir, 'config', 'user.email', 'test');
+		git(dir, 'config', 'user.name', 't');
+		execFileSync(BIOME, ['init'], { cwd: dir, stdio: 'ignore', env: cleanEnv() });
+		const block = lefthookBlocks({ pm: { exec: 'npx' }, biome: true, deps: {}, pkgPath: join(dir, 'package.json') }, { lefthook: false })['pre-commit'];
+		assert.ok(block, 'a biome host gets a pre-commit block');
+		writeFileSync(join(dir, 'lefthook.yml'), `${block.replace(/\bnpx biome\b/, BIOME)}\n`);
+		// One file per kind: code, json, markdown, yaml (the last two only biome >= 2.6 formats), a file biome does not know.
+		writeFileSync(join(dir, 'a.ts'), 'export  const a =  1\n');
+		writeFileSync(join(dir, 'b.json'), '{"a":1}\n');
+		writeFileSync(join(dir, 'note.md'), '#  Note\n\n*  item\n');
+		writeFileSync(join(dir, 'c.yml'), 'a:    1\nb:\n      - 2\n');
+		writeFileSync(join(dir, 'run.sh'), '#!/bin/sh\necho   hi\n');
+		git(dir, 'add', '-A');
+		const env = cleanEnv({ PATH: `${join(NODE_MODULES, '.bin')}${delimiter}${process.env.PATH}` });
+		const r = spawnSync(LEFTHOOK, ['run', 'pre-commit'], { cwd: dir, encoding: 'utf8', env });
+		assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+		// What biome handles on this version is formatted AND staged as formatted: nothing is left unstaged.
+		assert.equal(git(dir, 'diff', '--name-only'), '', 'the fixer left an unstaged rewrite: stage_fixed did not re-stage it');
+		const whole = biome(dir, ['check'], ['.']);
+		assert.deepEqual(list(whole.found), [], `whole-tree check after the fixer:\n${whole.out.slice(0, 2000)}`);
+		assert.equal(whole.status, 0, whole.out.slice(-2000));
+		assert.match(readFileSync(join(dir, 'a.ts'), 'utf8'), /^export const a = 1;\n$/);
+		assert.equal(readFileSync(join(dir, 'run.sh'), 'utf8'), '#!/bin/sh\necho   hi\n', 'a file biome does not know is left alone');
+		rmSync(dir, { recursive: true, force: true });
+	},
+);
 
 // The assertion text a red-arm record holds is compared with the spec after the
 // host's formatter has rewritten the spec (quotes, wrapped call, trailing comma),
@@ -447,28 +469,39 @@ test('the vitest setup snippet in tailor.md is biome-clean in one pass', { skip:
 	rmSync(dir, { recursive: true, force: true });
 });
 
-test('the biome ignore entry the installer note and the skill give is the folder form: no useBiomeIgnoreFolder warning, and the plugin is not formatted; the /** form warns', { skip: bdSkip(NO_MODULES) }, () => {
-	ensureTemplate();
-	const dry = spawnSync(process.execPath, [CLI, 'init', '--all', '--dry-run'], { cwd: template, encoding: 'utf8', env: cleanEnv({ PATH: `${shim}${delimiter}${process.env.PATH}`, E2E_DEFAULT_PORT: '5173' }) });
-	assert.equal(dry.status, 0, `${dry.stdout}${dry.stderr}`);
-	assert.match(dry.stdout, /^ {4}biome\.json: .*`files\.includes` \+= .*"!tools\/oxlint\/anti-slop"/m, 'the installer line does not give the folder form');
-	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-ignore-'));
-	mkdirSync(join(dir, 'tools', 'oxlint', 'anti-slop'), { recursive: true });
-	writeFileSync(join(dir, 'tools', 'oxlint', 'anti-slop', 'x.ts'), 'export  const a=1\n');
-	execFileSync(BIOME, ['init'], { cwd: dir, stdio: 'ignore', env: cleanEnv() });
-	const rewrite = (entry) => {
-		const cfg = JSON.parse(readFileSync(join(dir, 'biome.json'), 'utf8'));
-		cfg.files = { ...cfg.files, includes: ['**', entry] };
-		writeFileSync(join(dir, 'biome.json'), `${JSON.stringify(cfg, null, '\t')}\n`);
-		biome(dir, ['format', '--write'], ['biome.json']);
-	};
-	rewrite('!tools/oxlint/anti-slop');
-	const folder = biome(dir, ['check'], ['.']);
-	assert.deepEqual(list(folder.found), [], folder.out.slice(0, 1500));
-	assert.equal(folder.status, 0, folder.out.slice(0, 1500));
-	assert.match(folder.out, /Checked 1 file\b/, 'the plugin folder was walked');
-	rewrite('!tools/oxlint/anti-slop/**');
-	const glob = biome(dir, ['check'], ['.']);
-	assert.ok(glob.found.some((d) => /useBiomeIgnoreFolder/.test(d.rule)), `the /** form no longer warns on this biome:\n${glob.out.slice(0, 1500)}`);
-	rmSync(dir, { recursive: true, force: true });
-});
+test(
+	'the biome ignore entry the installer note and the skill give is the folder form: no useBiomeIgnoreFolder warning, and the plugin is not formatted; the /** form warns',
+	{ skip: bdSkip(NO_MODULES) },
+	() => {
+		ensureTemplate();
+		const dry = spawnSync(process.execPath, [CLI, 'init', '--all', '--dry-run'], {
+			cwd: template,
+			encoding: 'utf8',
+			env: cleanEnv({ PATH: `${shim}${delimiter}${process.env.PATH}`, E2E_DEFAULT_PORT: '5173' }),
+		});
+		assert.equal(dry.status, 0, `${dry.stdout}${dry.stderr}`);
+		assert.match(dry.stdout, /^ {4}biome\.json: .*`files\.includes` \+= .*"!tools\/oxlint\/anti-slop"/m, 'the installer line does not give the folder form');
+		const dir = mkdtempSync(join(tmpdir(), 'repo-gates-ignore-'));
+		mkdirSync(join(dir, 'tools', 'oxlint', 'anti-slop'), { recursive: true });
+		writeFileSync(join(dir, 'tools', 'oxlint', 'anti-slop', 'x.ts'), 'export  const a=1\n');
+		execFileSync(BIOME, ['init'], { cwd: dir, stdio: 'ignore', env: cleanEnv() });
+		const rewrite = (entry) => {
+			const cfg = JSON.parse(readFileSync(join(dir, 'biome.json'), 'utf8'));
+			cfg.files = { ...cfg.files, includes: ['**', entry] };
+			writeFileSync(join(dir, 'biome.json'), `${JSON.stringify(cfg, null, '\t')}\n`);
+			biome(dir, ['format', '--write'], ['biome.json']);
+		};
+		rewrite('!tools/oxlint/anti-slop');
+		const folder = biome(dir, ['check'], ['.']);
+		assert.deepEqual(list(folder.found), [], folder.out.slice(0, 1500));
+		assert.equal(folder.status, 0, folder.out.slice(0, 1500));
+		assert.match(folder.out, /Checked 1 file\b/, 'the plugin folder was walked');
+		rewrite('!tools/oxlint/anti-slop/**');
+		const glob = biome(dir, ['check'], ['.']);
+		assert.ok(
+			glob.found.some((d) => /useBiomeIgnoreFolder/.test(d.rule)),
+			`the /** form no longer warns on this biome:\n${glob.out.slice(0, 1500)}`,
+		);
+		rmSync(dir, { recursive: true, force: true });
+	},
+);

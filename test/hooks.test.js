@@ -7,18 +7,7 @@ import { bdSkip } from './lib/bd.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	readdirSync,
-	realpathSync,
-	rmSync,
-	symlinkSync,
-	writeFileSync,
-} from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,7 +43,7 @@ function state({ hooksPath = '/r/.beads/hooks', dir = '/r/.beads/hooks', entries
 }
 const WANT = { lefthook: true, installable: true, declared: ['pre-commit', 'pre-merge-commit', 'commit-msg', 'pre-push'] };
 
-test('unit: core.hooksPath unset, or set to git\'s own dir, is the default owner: lefthook install as before', () => {
+test("unit: core.hooksPath unset, or set to git's own dir, is the default owner: lefthook install as before", () => {
 	const unset = decideHooks(state({ hooksPath: null, dir: '/r/.git/hooks', entries: [] }), WANT);
 	assert.equal(unset.owner, 'default');
 	assert.equal(unset.action, 'lefthook-install');
@@ -63,7 +52,7 @@ test('unit: core.hooksPath unset, or set to git\'s own dir, is the default owner
 	assert.equal(decideHooks(state({ hooksPath: null, dir: '/r/.git/hooks', entries: [] }), { ...WANT, installable: false }).action, 'none');
 });
 
-test('unit: bd owns it: bd\'s shims are kept, lefthook is chained as <hook>.old or written where bd has no shim', () => {
+test("unit: bd owns it: bd's shims are kept, lefthook is chained as <hook>.old or written where bd has no shim", () => {
 	const d = decideHooks(state(), WANT);
 	assert.equal(d.owner, 'bd');
 	assert.equal(d.action, 'bd-chain');
@@ -76,7 +65,7 @@ test('unit: bd owns it: bd\'s shims are kept, lefthook is chained as <hook>.old 
 	assert.match(d.summary, /shim v1\.3\.4/);
 });
 
-test('unit: a re-run over repo-gates\' own chain files rewrites them; lefthook\'s own wrapper is left as wired', () => {
+test("unit: a re-run over repo-gates' own chain files rewrites them; lefthook's own wrapper is left as wired", () => {
 	const entries = [
 		...BD_HOOKS.map((h) => ({ name: h, dir: false, content: bdShim(h) })),
 		{ name: 'pre-push.old', dir: false, content: `#!/bin/sh\n${CHAIN_MARKER} pre-push\n` },
@@ -86,7 +75,10 @@ test('unit: a re-run over repo-gates\' own chain files rewrites them; lefthook\'
 	];
 	const d = decideHooks(state({ entries }), WANT);
 	assert.equal(d.action, 'bd-chain');
-	assert.deepEqual(d.writes.map((w) => w.file), ['pre-commit.old', 'commit-msg', 'pre-push.old']);
+	assert.deepEqual(
+		d.writes.map((w) => w.file),
+		['pre-commit.old', 'commit-msg', 'pre-push.old'],
+	);
 	assert.match(d.summary, /already wired: pre-merge-commit \(lefthook's own wrapper\)/);
 });
 
@@ -95,7 +87,10 @@ test('unit: bd layouts that are not recognised are refused, naming the file', ()
 	const cases = [
 		[[...shims, { name: 'pre-push.old', dir: false, content: '#!/bin/sh\nsleep 120\nexit 0\n' }], /pre-push\.old is not repo-gates' file, and bd runs it on every pre-push/],
 		[[...shims, { name: 'pre-commit.old', dir: false, content: lefthookWrapper('pre-commit') }], /pre-commit\.old is not repo-gates' file/],
-		[shims.map((e) => (e.name === 'pre-push' ? { ...e, content: lefthookWrapper('pre-push') + bdShim('pre-push').replace('#!/usr/bin/env sh\n', '') } : e)), /pre-push holds bd's section AND a lefthook call in one file/],
+		[
+			shims.map((e) => (e.name === 'pre-push' ? { ...e, content: lefthookWrapper('pre-push') + bdShim('pre-push').replace('#!/usr/bin/env sh\n', '') } : e)),
+			/pre-push holds bd's section AND a lefthook call in one file/,
+		],
 		[[...shims, { name: 'commit-msg', dir: false, content: '#!/bin/sh\nnpx commitlint --edit "$1"\n' }], /commit-msg is neither bd's shim nor lefthook's wrapper/],
 		[shims.map((e) => ({ ...e, content: bdShim(e.name, '2.0.0') })), /unknown bd layout: .*\(v2\.0\.0\)/],
 		[[...shims.filter((e) => e.name !== 'pre-push'), { name: 'pre-push', dir: true }], /unknown layout: pre-push is a directory/],
@@ -113,7 +108,7 @@ test('unit: bd layouts that are not recognised are refused, naming the file', ()
 	assert.match(decideHooks(state({ exists: false, entries: [] }), WANT).refusal, /does not exist/);
 });
 
-test('unit: the bd+lefthook-in-one-file layout really loses lefthook\'s exit status (why it is refused)', () => {
+test("unit: the bd+lefthook-in-one-file layout really loses lefthook's exit status (why it is refused)", () => {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-hooks-shell-'));
 	const f = join(dir, 'pre-push');
 	// lefthook's call (red) followed by bd's section, bd absent or present.
@@ -161,7 +156,7 @@ test('unit: default dir: a foreign hook at a name lefthook.yml declares is refus
 	assert.match(d.refusal, /rename each to <hook>\.old, where git never runs it/);
 	assert.match(d.refusal, /move what each runs into lefthook\.yml as a command under that hook/);
 	assert.match(d.refusal, /re-run with --no-lefthook/);
-	assert.doesNotMatch(d.refusal, /pre-commit|post-commit/, 'the sample, lefthook\'s wrapper and an undeclared hook are not in the way');
+	assert.doesNotMatch(d.refusal, /pre-commit|post-commit/, "the sample, lefthook's wrapper and an undeclared hook are not in the way");
 
 	const ok = decideHooks(state({ hooksPath: null, dir: '/r/.git/hooks', entries: entries.filter((e) => !['pre-push', 'commit-msg'].includes(e.name)) }), WANT);
 	assert.equal(ok.action, 'lefthook-install');
@@ -176,7 +171,7 @@ test('unit: default dir: a foreign hook at a name lefthook.yml declares is refus
 const dflt = (entries, over = {}) => state({ hooksPath: null, dir: '/r/.git/hooks', entries, ...over });
 const bdShims = () => BD_HOOKS.map((h) => ({ name: h, dir: false, content: bdShim(h) }));
 
-test('unit: bd\'s shims in git\'s default dir (core.hooksPath unset) are chained, not refused; the layout says where', () => {
+test("unit: bd's shims in git's default dir (core.hooksPath unset) are chained, not refused; the layout says where", () => {
 	const d = decideHooks(dflt(bdShims()), WANT);
 	assert.equal(d.owner, 'bd');
 	assert.equal(d.layout, 'default');
@@ -198,7 +193,7 @@ test('unit: bd\'s shims in git\'s default dir (core.hooksPath unset) are chained
 	assert.equal(decideHooks(state(), WANT).layout, 'beads');
 });
 
-test('unit: default dir, a re-run over repo-gates\' own chain files rewrites them (the second init writes nothing new)', () => {
+test("unit: default dir, a re-run over repo-gates' own chain files rewrites them (the second init writes nothing new)", () => {
 	const entries = [
 		...bdShims(),
 		{ name: 'pre-push.old', dir: false, content: `#!/bin/sh\n${CHAIN_MARKER} pre-push\n` },
@@ -207,7 +202,10 @@ test('unit: default dir, a re-run over repo-gates\' own chain files rewrites the
 	];
 	const d = decideHooks(dflt(entries), WANT);
 	assert.equal(d.action, 'bd-chain');
-	assert.deepEqual(d.writes.map((w) => w.file), ['pre-commit.old', 'pre-merge-commit', 'commit-msg', 'pre-push.old']);
+	assert.deepEqual(
+		d.writes.map((w) => w.file),
+		['pre-commit.old', 'pre-merge-commit', 'commit-msg', 'pre-push.old'],
+	);
 });
 
 test('unit: default dir, the .beads/hooks safeguards hold: each layout is a refusal naming the file', () => {
@@ -215,7 +213,10 @@ test('unit: default dir, the .beads/hooks safeguards hold: each layout is a refu
 	const cases = [
 		[[...shims, { name: 'pre-push.old', dir: false, content: '#!/bin/sh\nsleep 120\nexit 0\n' }], /pre-push\.old is not repo-gates' file, and bd runs it on every pre-push/],
 		[[...shims, { name: 'pre-commit.old', dir: false, content: lefthookWrapper('pre-commit') }], /pre-commit\.old is not repo-gates' file/],
-		[shims.map((e) => (e.name === 'pre-push' ? { ...e, content: lefthookWrapper('pre-push') + bdShim('pre-push').replace('#!/usr/bin/env sh\n', '') } : e)), /pre-push holds bd's section AND a lefthook call in one file/],
+		[
+			shims.map((e) => (e.name === 'pre-push' ? { ...e, content: lefthookWrapper('pre-push') + bdShim('pre-push').replace('#!/usr/bin/env sh\n', '') } : e)),
+			/pre-push holds bd's section AND a lefthook call in one file/,
+		],
 		[[...shims, { name: 'commit-msg', dir: false, content: '#!/bin/sh\nnpx commitlint --edit "$1"\n' }], /commit-msg is neither bd's shim nor lefthook's wrapper/],
 		[shims.map((e) => ({ ...e, content: bdShim(e.name, '2.0.0') })), /unknown bd layout: .*pre-commit \(v2\.0\.0\)/],
 		[[...shims.filter((e) => e.name !== 'pre-push'), { name: 'pre-push', dir: true }], /unknown layout: pre-push is a directory/],
@@ -270,7 +271,12 @@ test('unit: classifyHookFile: the marker lines must be exactly one BEGIN and one
 test('unit: classifyHookFile: blank and comment lines are decided as sh does, not as JavaScript trim() does', () => {
 	const body = bdShim('pre-commit').replace('#!/usr/bin/env sh\n', '');
 	// D-b: sh runs `; exit 0` after a command-not-found on a line that starts with these
-	for (const [name, c] of [['no-break space', '\u00a0'], ['vertical tab', '\v'], ['form feed', '\f'], ['ideographic space', '\u3000']]) {
+	for (const [name, c] of [
+		['no-break space', '\u00a0'],
+		['vertical tab', '\v'],
+		['form feed', '\f'],
+		['ideographic space', '\u3000'],
+	]) {
 		const k = classifyHookFile(`#!/usr/bin/env sh\n${c}#; exit 0\n${body}`);
 		assert.equal(k.kind, 'bd-stray', name);
 		assert.equal(k.stray.line, 2, name);
@@ -300,7 +306,7 @@ const SHEBANG = '#!/usr/bin/env sh\n';
 const bodyOf = (hook) => bdShim(hook).replace(SHEBANG, '');
 const END_LINE = '# --- END BEADS INTEGRATION v1.3.4 ---';
 
-test('unit: a lone carriage return outside bd\'s section is a stray line, not a blank one', () => {
+test("unit: a lone carriage return outside bd's section is a stray line, not a blank one", () => {
 	const above = classifyHookFile(`${SHEBANG}\r\n${bodyOf('pre-commit')}`);
 	assert.equal(above.kind, 'bd-stray');
 	assert.equal(above.stray.line, 2);
@@ -326,7 +332,10 @@ test('unit: a carriage return on the #! line is refused as an unknown layout, an
 		assert.equal(c.kind, 'bd-unknown');
 		assert.match(c.version, /carriage return/);
 	}
-	assert.match(classifyHookFile(crlfBody).version, /^line 3 inside bd's section has a carriage return, which sh reads as part of a word, so the command it runs changes; save the file with LF line endings$/);
+	assert.match(
+		classifyHookFile(crlfBody).version,
+		/^line 3 inside bd's section has a carriage return, which sh reads as part of a word, so the command it runs changes; save the file with LF line endings$/,
+	);
 	// a CR on a comment line breaks nothing: BEGIN marker, a comment above, a comment below
 	assert.equal(classifyHookFile(bdShim('pre-commit').replace('v1.3.4 ---\n', 'v1.3.4 ---\r\n')).kind, 'bd', 'CR on the BEGIN line only');
 	assert.equal(classifyHookFile(`${SHEBANG}# note\r\n${bodyOf('pre-commit')}# after\r\n`).kind, 'bd', 'CR on comment lines');
@@ -335,7 +344,7 @@ test('unit: a carriage return on the #! line is refused as an unknown layout, an
 // Measured with /bin/sh, dash and direct execution: a carriage return inside a code line is
 // part of a word for sh. In `if comm\rand -v bd` and `bd\rhooks run` bd is not called (exit 0, or 127), and
 // before a `;` dash stops with a syntax error.
-test('unit: a carriage return in the middle of a code line inside bd\'s section is refused, and says so', () => {
+test("unit: a carriage return in the middle of a code line inside bd's section is refused, and says so", () => {
 	const shim = bdShim('pre-commit');
 	const mid = [
 		['inside the if condition', 'if command -v bd', 'if comm\rand -v bd', 4],
@@ -391,19 +400,22 @@ test('unit: a NUL byte is refused on the first line only, where the measured /bi
 	}
 });
 
-test('unit: a bd shim that carries the chain marker line is bd\'s file, and repo-gates\' own chain files are still its own', () => {
+test("unit: a bd shim that carries the chain marker line is bd's file, and repo-gates' own chain files are still its own", () => {
 	const marked = `${SHEBANG}${CHAIN_MARKER} pre-commit\n${bodyOf('pre-commit')}`;
 	assert.deepEqual(classifyHookFile(marked), { kind: 'bd', version: 'v1.3.4' });
 	const d = decideHooks(dflt(bdShims().map((e) => (e.name === 'pre-push' ? { ...e, content: marked } : e))), WANT);
 	assert.equal(d.action, 'bd-chain');
-	assert.ok(d.writes.some((w) => w.file === 'pre-push.old'), 'bd\'s shim is chained behind, never a write target');
+	assert.ok(
+		d.writes.some((w) => w.file === 'pre-push.old'),
+		"bd's shim is chained behind, never a write target",
+	);
 	assert.ok(!d.writes.some((w) => w.file === 'pre-push'));
 	// the installer's own file, as it writes it (payload/hooks/lefthook-chain.sh), whatever it says about BEADS
 	const chain = readFileSync(join(dirname(CLI), '..', 'payload/hooks/lefthook-chain.sh'), 'utf8').replace(/@@HOOK@@/g, 'pre-push');
 	assert.deepEqual(classifyHookFile(chain), { kind: 'repo-gates' });
 });
 
-test('unit: classifyHookFile: the documented limit, a line INSIDE bd\'s section is not checked', () => {
+test("unit: classifyHookFile: the documented limit, a line INSIDE bd's section is not checked", () => {
 	// This pins a decision, not a wish: the check covers what surrounds bd's
 	// section, not what is in it. Pinning the inside to one bd release would turn
 	// every host into a refusal on a bd patch release; bd rewrites the inside on
@@ -415,7 +427,10 @@ test('unit: classifyHookFile: the documented limit, a line INSIDE bd\'s section 
 
 test('unit: a bd shim with a line outside its section is refused in both layouts, naming file and line; undeclared shims are not looked at', () => {
 	const stray = (hook, e) => (e.name === hook ? { ...e, content: `#!/usr/bin/env sh\nexit 0\n${e.content.replace('#!/usr/bin/env sh\n', '')}` } : e);
-	for (const [mk, dirName] of [[(es) => dflt(es), '/r/.git/hooks'], [(es) => state({ entries: es }), '/r/.beads/hooks']]) {
+	for (const [mk, dirName] of [
+		[(es) => dflt(es), '/r/.git/hooks'],
+		[(es) => state({ entries: es }), '/r/.beads/hooks'],
+	]) {
 		const d = decideHooks(mk(bdShims().map((e) => stray('pre-push', e))), WANT);
 		assert.equal(d.action, 'refuse', dirName);
 		assert.equal(d.owner, 'bd');
@@ -433,10 +448,13 @@ test('unit: a bd shim with a line outside its section is refused in both layouts
 	}
 });
 
-test('unit: default dir, bd\'s shims only at hooks lefthook.yml does not declare: still bd\'s layout, chained where declared', () => {
+test("unit: default dir, bd's shims only at hooks lefthook.yml does not declare: still bd's layout, chained where declared", () => {
 	const d = decideHooks(dflt(bdShims()), { ...WANT, declared: ['commit-msg'] });
 	assert.equal(d.action, 'bd-chain');
-	assert.deepEqual(d.writes.map((w) => w.file), ['commit-msg']);
+	assert.deepEqual(
+		d.writes.map((w) => w.file),
+		['commit-msg'],
+	);
 });
 
 test('unit: default dir without a bd marker anywhere, and --no-lefthook, decide exactly as before', () => {
@@ -456,7 +474,7 @@ test('unit: default dir, lefthook not a dependency: nothing is written there, so
 	assert.equal(decideHooks(dflt(odd), WANT).action, 'refuse', 'with lefthook a dependency it is still refused');
 });
 
-test('unit: a linked worktree reads the main checkout\'s default dir: same decision', () => {
+test("unit: a linked worktree reads the main checkout's default dir: same decision", () => {
 	const d = decideHooks({ ...dflt(bdShims(), { dir: '/m/.git/hooks' }), defaultDir: '/m/.git/hooks', toplevel: '/wt', mainCheckout: '/m', linkedWorktree: true }, WANT);
 	assert.equal(d.action, 'bd-chain');
 	assert.equal(d.dir, '/m/.git/hooks');
@@ -486,8 +504,7 @@ const cleanEnv = (extra = {}) => {
 	delete env.PUBLISHED_REF;
 	return env;
 };
-const init = (cwd, args = [], env = {}) =>
-	spawnSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: cleanEnv(env) });
+const init = (cwd, args = [], env = {}) => spawnSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: cleanEnv(env) });
 
 /** Every path in the tree (outside .git), plus git's own view of it. */
 function snapshot(dir) {
@@ -519,7 +536,7 @@ function fixture(pkg = {}) {
 
 // ------------------------------------------- integration: default owner ---
 
-test('default owner: the plan names git\'s own hooks dir, and lefthook install runs as before', () => {
+test("default owner: the plan names git's own hooks dir, and lefthook install runs as before", () => {
 	const dir = fixture();
 	mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true });
 	// A stub that records its argv: the default path must call plain `lefthook install`.
@@ -588,7 +605,10 @@ test('default dir holding a foreign hook at a name lefthook.yml declares: refuse
 	writeFileSync(join(dir, '.git/hooks/pre-push'), mine);
 	writeFileSync(join(dir, '.git/hooks/post-commit'), lfs);
 	const hooksDir = realpathSync(join(dir, '.git/hooks'));
-	const gitHooks = () => readdirSync(join(dir, '.git/hooks')).sort().map((f) => `${f}\t${readFileSync(join(dir, '.git/hooks', f), 'utf8')}`);
+	const gitHooks = () =>
+		readdirSync(join(dir, '.git/hooks'))
+			.sort()
+			.map((f) => `${f}\t${readFileSync(join(dir, '.git/hooks', f), 'utf8')}`);
 	const before = snapshot(dir);
 	const beforeHooks = gitHooks();
 	for (const args of [['--dry-run'], [], ['--force']]) {
@@ -612,7 +632,7 @@ test('default dir holding a foreign hook at a name lefthook.yml declares: refuse
 	assert.equal(readFileSync(join(dir, '.git/hooks/post-commit'), 'utf8'), lfs);
 });
 
-test('a linked worktree whose hooks path is the main checkout\'s bd dir: refused, init runs from the main checkout', () => {
+test("a linked worktree whose hooks path is the main checkout's bd dir: refused, init runs from the main checkout", () => {
 	const main = fixture();
 	mkdirSync(join(main, '.beads/hooks'), { recursive: true });
 	writeFileSync(join(main, '.beads/hooks/pre-commit'), bdShim('pre-commit'));
@@ -663,7 +683,7 @@ function bdFixture({ lefthookYml, inGitDir = false } = {}) {
 }
 const hookBytes = (dir) => Object.fromEntries(readdirSync(join(dir, '.beads/hooks')).map((f) => [f, readFileSync(join(dir, '.beads/hooks', f), 'utf8')]));
 
-test('bd owns core.hooksPath: bd\'s hooks stay byte-for-byte, and every hook lefthook.yml declares fires behind them', { skip: bdSkip(noLefthook) }, () => {
+test("bd owns core.hooksPath: bd's hooks stay byte-for-byte, and every hook lefthook.yml declares fires behind them", { skip: bdSkip(noLefthook) }, () => {
 	// The host declares pre-commit and pre-merge-commit itself (no linter here,
 	// so the installer would write neither); each job leaves a mark.
 	const mark = (hook) => `${hook}:\n  commands:\n    mark:\n      run: echo ${hook} >> "$(git rev-parse --git-common-dir)/fired"\n`;
@@ -741,7 +761,7 @@ test('bd owns core.hooksPath: bd\'s hooks stay byte-for-byte, and every hook lef
 	assert.equal(git(dir, 'log', '-1', '--format=%(trailers:key=Hook-Receipt,valueonly)'), '');
 });
 
-test('bd owns core.hooksPath but a foreign <hook>.old sits in bd\'s chain position: refused, nothing written', { skip: bdSkip(noLefthook) }, () => {
+test("bd owns core.hooksPath but a foreign <hook>.old sits in bd's chain position: refused, nothing written", { skip: bdSkip(noLefthook) }, () => {
 	const dir = bdFixture();
 	writeFileSync(join(dir, '.beads/hooks/pre-push.old'), '#!/bin/sh\nsleep 120\nexit 0\n');
 	chmodSync(join(dir, '.beads/hooks/pre-push.old'), 0o755);
@@ -757,11 +777,15 @@ test('bd owns core.hooksPath but a foreign <hook>.old sits in bd\'s chain positi
 
 const gitHookBytes = (dir) => {
 	const hd = join(dir, '.git/hooks');
-	return Object.fromEntries(readdirSync(hd).filter((f) => !f.endsWith('.sample')).map((f) => [f, readFileSync(join(hd, f), 'utf8')]));
+	return Object.fromEntries(
+		readdirSync(hd)
+			.filter((f) => !f.endsWith('.sample'))
+			.map((f) => [f, readFileSync(join(hd, f), 'utf8')]),
+	);
 };
 const trailer = (dir) => git(dir, 'log', '-1', '--format=%(trailers:key=Hook-Receipt,valueonly)');
 
-test('bd\'s shims in .git/hooks (core.hooksPath unset): chained, bd\'s bytes untouched, every lefthook job RUNS, a second init is unchanged', { skip: bdSkip(noLefthook) }, () => {
+test("bd's shims in .git/hooks (core.hooksPath unset): chained, bd's bytes untouched, every lefthook job RUNS, a second init is unchanged", { skip: bdSkip(noLefthook) }, () => {
 	// Each host-declared job leaves a mark and refuses while a file named for it
 	// sits in the tree: a refusal proves the job ran, a file's existence would not.
 	const job = (hook) => `${hook}:\n  commands:\n    mark:\n      run: echo ${hook} >> "$(git rev-parse --git-common-dir)/fired"\n    refuse:\n      run: test ! -e refuse-${hook}\n`;
@@ -847,7 +871,7 @@ test('bd\'s shims in .git/hooks (core.hooksPath unset): chained, bd\'s bytes unt
 	for (const [f, bytes] of Object.entries(bdOwn)) assert.equal(readFileSync(join(dir, '.git/hooks', f), 'utf8'), bytes, `bd's ${f} changed on re-run`);
 });
 
-test('bd\'s shims in .git/hooks but a foreign pre-push.old sits in bd\'s chain position: refused, naming it, nothing written', { skip: bdSkip(noLefthook) }, () => {
+test("bd's shims in .git/hooks but a foreign pre-push.old sits in bd's chain position: refused, naming it, nothing written", { skip: bdSkip(noLefthook) }, () => {
 	const dir = bdFixture({ inGitDir: true });
 	writeFileSync(join(dir, '.git/hooks/pre-push.old'), '#!/bin/sh\nsleep 120\nexit 0\n');
 	chmodSync(join(dir, '.git/hooks/pre-push.old'), 0o755);
@@ -863,7 +887,7 @@ test('bd\'s shims in .git/hooks but a foreign pre-push.old sits in bd\'s chain p
 	}
 });
 
-test('bd\'s shims in .git/hooks, seen from a linked worktree: the main checkout\'s hooks dir is resolved through git and chained', { skip: bdSkip(noLefthook) }, () => {
+test("bd's shims in .git/hooks, seen from a linked worktree: the main checkout's hooks dir is resolved through git and chained", { skip: bdSkip(noLefthook) }, () => {
 	const main = bdFixture({ inGitDir: true });
 	const wt = `${main}-wt`;
 	git(main, 'worktree', 'add', '-q', '-b', 'lane', wt);
@@ -871,15 +895,28 @@ test('bd\'s shims in .git/hooks, seen from a linked worktree: the main checkout\
 	const bdOwn = gitHookBytes(main);
 	const r = init(wt, [], { HOME: bdHome() });
 	assert.equal(r.status, 0, r.stderr);
-	assert.ok(existsSync(join(main, '.git/hooks/pre-push.old')), 'the chain file is in the main checkout\'s hooks dir');
-	assert.ok(!existsSync(join(wt, '.git/hooks')), 'nothing was joined onto the worktree\'s .git file');
+	assert.ok(existsSync(join(main, '.git/hooks/pre-push.old')), "the chain file is in the main checkout's hooks dir");
+	assert.ok(!existsSync(join(wt, '.git/hooks')), "nothing was joined onto the worktree's .git file");
 	for (const [f, bytes] of Object.entries(bdOwn)) assert.equal(readFileSync(join(main, '.git/hooks', f), 'utf8'), bytes, `bd's ${f} changed`);
 });
 
 /** sha256 of every file in a hooks dir, by name. */
-const hookShas = (hd) => Object.fromEntries(readdirSync(hd).sort().map((f) => [f, createHash('sha256').update(readFileSync(join(hd, f))).digest('hex')]));
+const hookShas = (hd) =>
+	Object.fromEntries(
+		readdirSync(hd)
+			.sort()
+			.map((f) => [
+				f,
+				createHash('sha256')
+					.update(readFileSync(join(hd, f)))
+					.digest('hex'),
+			]),
+	);
 
-for (const [label, inGitDir, rel] of [['.beads/hooks', false, '.beads/hooks'], ['.git/hooks', true, '.git/hooks']]) {
+for (const [label, inGitDir, rel] of [
+	['.beads/hooks', false, '.beads/hooks'],
+	['.git/hooks', true, '.git/hooks'],
+]) {
 	test(`bd's shim in ${label} with \`exit 0\` above its marker: refused naming file and line, the directory is byte-identical`, { skip: bdSkip(noLefthook) }, () => {
 		const dir = bdFixture({ inGitDir });
 		const pc = join(dir, rel, 'pre-commit');
@@ -899,7 +936,10 @@ for (const [label, inGitDir, rel] of [['.beads/hooks', false, '.beads/hooks'], [
 	});
 }
 
-for (const [label, inGitDir, rel] of [['.beads/hooks', false, '.beads/hooks'], ['.git/hooks', true, '.git/hooks']]) {
+for (const [label, inGitDir, rel] of [
+	['.beads/hooks', false, '.beads/hooks'],
+	['.git/hooks', true, '.git/hooks'],
+]) {
 	const begin = '# --- BEGIN BEADS INTEGRATION v1.3.4 ---';
 	for (const [what, make] of [
 		['a fake BEGIN marker above `exit 0`', (o) => `#!/usr/bin/env sh\n${begin}\nexit 0\n${o.replace('#!/usr/bin/env sh\n', '')}`],
@@ -923,19 +963,26 @@ for (const [label, inGitDir, rel] of [['.beads/hooks', false, '.beads/hooks'], [
 	}
 }
 
-for (const [label, inGitDir, rel] of [['.beads/hooks', false, '.beads/hooks'], ['.git/hooks', true, '.git/hooks']]) {
-	test(`bd's shim in ${label} with a tab-indented comment and a comment ending in a backslash above its marker: accepted, and the chained job still refuses a commit`, { skip: bdSkip(noLefthook) }, () => {
-		const job = 'pre-commit:\n  commands:\n    refuse:\n      run: test ! -e refuse-pre-commit\n';
-		const dir = bdFixture({ inGitDir, lefthookYml: job });
-		const pc = join(dir, rel, 'pre-commit');
-		writeFileSync(pc, readFileSync(pc, 'utf8').replace('#!/usr/bin/env sh\n', '#!/usr/bin/env sh\n\t# note\n# ends in a backslash \\\n'));
-		const r = init(dir, [], { HOME: bdHome() });
-		assert.equal(r.status, 0, r.stderr);
-		writeFileSync(join(dir, 'refuse-pre-commit'), 'x\n');
-		git(dir, 'add', '-A');
-		const bad = run(dir, 'git', ['commit', '-m', 'refused']);
-		assert.notEqual(bad.status, 0, 'the chained job did not run: the commit went through');
-	});
+for (const [label, inGitDir, rel] of [
+	['.beads/hooks', false, '.beads/hooks'],
+	['.git/hooks', true, '.git/hooks'],
+]) {
+	test(
+		`bd's shim in ${label} with a tab-indented comment and a comment ending in a backslash above its marker: accepted, and the chained job still refuses a commit`,
+		{ skip: bdSkip(noLefthook) },
+		() => {
+			const job = 'pre-commit:\n  commands:\n    refuse:\n      run: test ! -e refuse-pre-commit\n';
+			const dir = bdFixture({ inGitDir, lefthookYml: job });
+			const pc = join(dir, rel, 'pre-commit');
+			writeFileSync(pc, readFileSync(pc, 'utf8').replace('#!/usr/bin/env sh\n', '#!/usr/bin/env sh\n\t# note\n# ends in a backslash \\\n'));
+			const r = init(dir, [], { HOME: bdHome() });
+			assert.equal(r.status, 0, r.stderr);
+			writeFileSync(join(dir, 'refuse-pre-commit'), 'x\n');
+			git(dir, 'add', '-A');
+			const bad = run(dir, 'git', ['commit', '-m', 'refused']);
+			assert.notEqual(bad.status, 0, 'the chained job did not run: the commit went through');
+		},
+	);
 }
 
 test('every bd 1.3.4 shim, exactly as bd writes it, has nothing outside its section but the #! line', { skip: bdSkip(noLefthook) }, () => {
@@ -951,7 +998,10 @@ test('every bd 1.3.4 shim, exactly as bd writes it, has nothing outside its sect
 });
 
 // In a real bd repository: the same files, through `init` and a real commit.
-const SHIM_LAYOUTS = [['.beads/hooks', false], ['.git/hooks', true]];
+const SHIM_LAYOUTS = [
+	['.beads/hooks', false],
+	['.git/hooks', true],
+];
 const refuseJob = 'pre-commit:\n  commands:\n    refuse:\n      run: test ! -e refuse-pre-commit\n';
 /** Rewrite bd's pre-commit shim; init must refuse in every mode and leave the tree byte-identical. */
 function refusedFor(label, inGitDir, rel, make, expect) {
@@ -1006,7 +1056,7 @@ for (const [label, inGitDir] of SHIM_LAYOUTS) {
 		writeFileSync(pc, marked);
 		const first = init(dir, [], { HOME: bdHome() });
 		assert.equal(first.status, 0, first.stderr);
-		assert.equal(readFileSync(pc, 'utf8'), marked, 'bd\'s shim, section included, is byte-for-byte');
+		assert.equal(readFileSync(pc, 'utf8'), marked, "bd's shim, section included, is byte-for-byte");
 		assert.match(readFileSync(join(dir, label, 'pre-commit.old'), 'utf8'), /^#!\/bin\/sh\n# repo-gates:lefthook-chain pre-commit\n/);
 		const chain = hookShas(join(dir, label));
 		const second = init(dir, [], { HOME: bdHome() });

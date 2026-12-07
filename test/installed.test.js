@@ -19,7 +19,10 @@ const CLI = join(ROOT, 'bin', 'repo-gates.js');
 
 function host() {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-installed-'));
-	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'h', private: true, type: 'module', scripts: { typecheck: 'tsc --noEmit' }, devDependencies: { typescript: '6.0.3', lefthook: '2.2.2' } }));
+	writeFileSync(
+		join(dir, 'package.json'),
+		JSON.stringify({ name: 'h', private: true, type: 'module', scripts: { typecheck: 'tsc --noEmit' }, devDependencies: { typescript: '6.0.3', lefthook: '2.2.2' } }),
+	);
 	writeFileSync(join(dir, 'tsconfig.json'), '{"compilerOptions":{"strict":true,"noEmit":true}}');
 	writeFileSync(join(dir, 'bun.lock'), '');
 	git(dir, 'init', '-q');

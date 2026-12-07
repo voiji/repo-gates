@@ -48,12 +48,12 @@ test('borrow: with nothing installed it skips, naming what and where, and says t
 	assert.doesNotMatch(r.skip, new RegExp(OLD + '|checkout', 'i'));
 });
 
-test('moduleRoots: one root, repo-gates\' own node_modules', () => {
+test("moduleRoots: one root, repo-gates' own node_modules", () => {
 	assert.deepEqual(moduleRoots(), [join(dirname(fileURLToPath(import.meta.url)), '..', 'node_modules')]);
 });
 
 // The name part (no test may mention the old project) is held by test/census.test.js, over every tracked file; this guard keeps the by-hand paths.
-test('guard: no test reads the old checkout variable or builds a path to another project\'s node_modules; they borrow through test/lib/borrow.js', () => {
+test("guard: no test reads the old checkout variable or builds a path to another project's node_modules; they borrow through test/lib/borrow.js", () => {
 	const here = dirname(fileURLToPath(import.meta.url));
 	const VAR = OLD.toUpperCase() + '_DIR';
 	const DEV = 'my' + '-dev';
@@ -63,9 +63,11 @@ test('guard: no test reads the old checkout variable or builds a path to another
 	const hits = [];
 	const files = [...readdirSync(here).filter((n) => n.endsWith('.test.js')), ...readdirSync(join(here, 'lib')).map((n) => `lib/${n}`)];
 	for (const f of files) {
-		readFileSync(join(here, f), 'utf8').split('\n').forEach((line, i) => {
-			if (BY_HAND.test(line) && !EXEMPT[f]?.test(line)) hits.push(`test/${f}:${i + 1}: ${line.trim()}`);
-		});
+		readFileSync(join(here, f), 'utf8')
+			.split('\n')
+			.forEach((line, i) => {
+				if (BY_HAND.test(line) && !EXEMPT[f]?.test(line)) hits.push(`test/${f}:${i + 1}: ${line.trim()}`);
+			});
 	}
 	assert.deepEqual(hits, [], `a test names another project or looks for its node_modules by hand; use test/lib/borrow.js instead:\n${hits.join('\n')}`);
 });
@@ -73,31 +75,48 @@ test('guard: no test reads the old checkout variable or builds a path to another
 const npmPath = spawnSync('sh', ['-c', 'command -v npm'], { encoding: 'utf8' }).stdout.trim();
 const asdfNpm = existsSync(join(realHome, '.asdf')) && /\/\.asdf\/(.*\/)?shims\/[^/]+$/.test(npmPath);
 
-test('the helper keeps npm working under the temp HOME when the parent has no ASDF_DATA_DIR', { skip: asdfNpm ? false : 'pins the asdf-wrapper npm: the real home has no .asdf or npm on PATH is not under an asdf shims directory' }, () => {
-	const env = { ...process.env };
-	for (const k of Object.keys(env)) if (k.startsWith('ASDF_')) delete env[k];
-	env.HOME = realHome; // guard:self // this process's HOME is already the temp one; the child plays the developer's shell
-	const home = join(dirname(fileURLToPath(import.meta.url)), 'lib', 'home.js');
-	const code = `import ${JSON.stringify(home)}; import { execFileSync } from 'node:child_process'; process.stdout.write(execFileSync('npm', ['--version'], { encoding: 'utf8' }));`;
-	const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env });
-	assert.equal(r.status, 0, r.stderr);
-	assert.match(r.stdout, /^\d+\.\d+\.\d+/);
-});
+test(
+	'the helper keeps npm working under the temp HOME when the parent has no ASDF_DATA_DIR',
+	{ skip: asdfNpm ? false : 'pins the asdf-wrapper npm: the real home has no .asdf or npm on PATH is not under an asdf shims directory' },
+	() => {
+		const env = { ...process.env };
+		for (const k of Object.keys(env)) if (k.startsWith('ASDF_')) delete env[k];
+		env.HOME = realHome; // guard:self // this process's HOME is already the temp one; the child plays the developer's shell
+		const home = join(dirname(fileURLToPath(import.meta.url)), 'lib', 'home.js');
+		const code = `import ${JSON.stringify(home)}; import { execFileSync } from 'node:child_process'; process.stdout.write(execFileSync('npm', ['--version'], { encoding: 'utf8' }));`;
+		const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', env });
+		assert.equal(r.status, 0, r.stderr);
+		assert.match(r.stdout, /^\d+\.\d+\.\d+/);
+	},
+);
 
 const pyPath = spawnSync('sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
 const asdfPy = existsSync(join(realHome, '.tool-versions')) && /\/\.asdf\/(.*\/)?shims\/[^/]+$/.test(pyPath);
 
-test('the helper keeps asdf shims such as python3 resolving under the temp HOME', { skip: asdfPy ? false : 'pins the asdf shim: the real home has no .tool-versions or python3 on PATH is not under an asdf shims directory' }, (t) => {
-	// a scratch cwd, so asdf cannot find the repository's own .tool-versions on its walk up
-	const cwd = mods(t);
-	const r = spawnSync('python3', ['-c', 'print(1)'], { encoding: 'utf8', env: process.env, cwd });
-	assert.equal(r.status, 0, r.stderr);
-});
+test(
+	'the helper keeps asdf shims such as python3 resolving under the temp HOME',
+	{ skip: asdfPy ? false : 'pins the asdf shim: the real home has no .tool-versions or python3 on PATH is not under an asdf shims directory' },
+	(t) => {
+		// a scratch cwd, so asdf cannot find the repository's own .tool-versions on its walk up
+		const cwd = mods(t);
+		const r = spawnSync('python3', ['-c', 'print(1)'], { encoding: 'utf8', env: process.env, cwd });
+		assert.equal(r.status, 0, r.stderr);
+	},
+);
 
-test('a test process leaves nothing in the temp directory, and the next one removes a killed one\'s root', () => {
+test("a test process leaves nothing in the temp directory, and the next one removes a killed one's root", () => {
 	const home = join(dirname(fileURLToPath(import.meta.url)), 'lib', 'home.js');
 	const outer = tmpdir();
-	const run = (body) => spawnSync(process.execPath, ['--input-type=module', '-e', `import ${JSON.stringify(home)}; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; mkdtempSync(join(tmpdir(), 'x-')); ${body}`], { encoding: 'utf8' });
+	const run = (body) =>
+		spawnSync(
+			process.execPath,
+			[
+				'--input-type=module',
+				'-e',
+				`import ${JSON.stringify(home)}; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; mkdtempSync(join(tmpdir(), 'x-')); ${body}`,
+			],
+			{ encoding: 'utf8' },
+		);
 	const before = readdirSync(outer).sort();
 	assert.equal(run("import { execFileSync } from 'node:child_process'; execFileSync('mktemp', ['-d']);").status, 0);
 	assert.deepEqual(readdirSync(outer).sort(), before, 'a normal exit left an entry behind');

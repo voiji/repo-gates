@@ -9,8 +9,36 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RECORD, looseEqual, readRecord, recordText, sameFiles, templateHash, tracked } from '../lib/installed.js';
-import { addGateRows, missingLefthookJobs, browserReach, browserReachArray, bgGateLine, ciSkipArrays, ciSteps, detect, formatterPlan, gatesArray, gatesFor, lefthookBlocks, receiptsOff, tempDirHelpers, tempDirHelpersArray, vitestBrings } from '../lib/plan.js';
-import { OXC_PARSER, PARSER_FILES, PARSER_GATES, PARKED_SUPPRESSION_CANDIDATES, parserNodeNote, parserSkillLine, hasClaudeMd, lintFormatRows, resolveSections, suppressionFilesArray } from '../lib/plan.js';
+import {
+	addGateRows,
+	missingLefthookJobs,
+	browserReach,
+	browserReachArray,
+	bgGateLine,
+	ciSkipArrays,
+	ciSteps,
+	detect,
+	formatterPlan,
+	gatesArray,
+	gatesFor,
+	lefthookBlocks,
+	receiptsOff,
+	tempDirHelpers,
+	tempDirHelpersArray,
+	vitestBrings,
+} from '../lib/plan.js';
+import {
+	OXC_PARSER,
+	PARSER_FILES,
+	PARSER_GATES,
+	PARKED_SUPPRESSION_CANDIDATES,
+	parserNodeNote,
+	parserSkillLine,
+	hasClaudeMd,
+	lintFormatRows,
+	resolveSections,
+	suppressionFilesArray,
+} from '../lib/plan.js';
 import { resolveLayers } from '../lib/layers.js';
 import { applyHostEdit, biomeEdit, bdOwnedPaths, gatesHostEdit, nodeTypesEdit, noteLine, settingsHostEdit } from '../lib/hostedit.js';
 import { oxlintPlan } from '../lib/oxlint.js';
@@ -186,8 +214,7 @@ const hostChoices = (() => {
 // Decided before ANY file is written: a flag whose prerequisite is missing is refused here (so a refusal, and
 // --dry-run, leave the repository exactly as it was), and nothing below reads Playwright or bd to pick a layer.
 // The doc that gets the process section, and the section an earlier install left in it (read by its marker comments only).
-const docRel =
-	opts.doc ?? (hasClaudeMd(root) ? 'CLAUDE.md' : existsSync(join(root, 'AGENTS.md')) ? 'AGENTS.md' : 'CLAUDE.md');
+const docRel = opts.doc ?? (hasClaudeMd(root) ? 'CLAUDE.md' : existsSync(join(root, 'AGENTS.md')) ? 'AGENTS.md' : 'CLAUDE.md');
 const heldSection = (() => {
 	const abs = join(root, docRel);
 	if (!existsSync(abs)) return '';
@@ -307,10 +334,7 @@ if (receipts.on) {
 	} else {
 		receipts.cutoff = kept ?? '';
 	}
-	receipts.publishedRef =
-		process.env.PUBLISHED_REF ||
-		/^const PUBLISHED_REF = '([^'@]+)';/m.exec(old)?.[1] ||
-		rev('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD');
+	receipts.publishedRef = process.env.PUBLISHED_REF || /^const PUBLISHED_REF = '([^'@]+)';/m.exec(old)?.[1] || rev('symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD');
 	if (!receipts.publishedRef) {
 		receipts.publishedRef = 'origin/main';
 		receipts.guess = ' (a guess: this repo has no origin/HEAD; set PUBLISHED_REF=<ref> at init to name it)';
@@ -519,14 +543,8 @@ if (helpers.length) {
 			'    installed helper instead of calling mkdtemp/tmpdir itself (with no test file\n' +
 			'    yet it passes and says it holds nothing). Two lines are yours to add,\n' +
 			'    because repo-gates does not edit a runner config:' +
-			(d.vitest
-				? '\n      vitest: `afterAll(dropTempDirs)` in a file listed in test.setupFiles\n' +
-					'        (until then only the process-exit backstop removes anything)'
-				: '') +
-			(d.playwright
-				? '\n      playwright: call `createE2eTempRoot()` first in globalSetup and return its\n' +
-					'        `drop` (until then each worker mints and removes its own root)'
-				: ''),
+			(d.vitest ? '\n      vitest: `afterAll(dropTempDirs)` in a file listed in test.setupFiles\n' + '        (until then only the process-exit backstop removes anything)' : '') +
+			(d.playwright ? '\n      playwright: call `createE2eTempRoot()` first in globalSetup and return its\n' + '        `drop` (until then each worker mints and removes its own root)' : ''),
 	);
 }
 
@@ -555,23 +573,22 @@ if (e2e.on) {
 			'    first sweep is recorded the row reads `skip` and says how to seed: commit this\n' +
 			'    install, run `bash scripts/e2e-full.sh`, then\n' +
 			'    `node scripts/check-e2e-freshness.mjs --write --raise-baseline`, and commit the seed.\n' +
-			'    It is a CI skip (the stamp lives in a worktree\'s git dir).',
+			"    It is a CI skip (the stamp lives in a worktree's git dir).",
 		'Playwright globalSetup: add the lease check yourself (repo-gates does not edit it):\n' +
 			"      import { assertLeaseHeldByThisRun } from './lease-check';\n" +
 			'      assertLeaseHeldByThisRun();   // first, before any server check or warmup\n' +
 			'    and name that file in playwright.config as `globalSetup`.\n' +
-			'    Until then a bare `playwright test` can run beside another lane\'s sweep.',
+			"    Until then a bare `playwright test` can run beside another lane's sweep.",
 		(e2e.port
 			? `Dev-server port: DEFAULT_PORT = '${e2e.port}' in scripts/app-identity.mjs.`
-			: 'Dev-server port: DEFAULT_PORT in scripts/app-identity.mjs is EMPTY (no E2E_DEFAULT_PORT\n' +
-					'    at install). Until you state it, e2e-full needs E2E_PORT and the lease does not reap.') +
+			: 'Dev-server port: DEFAULT_PORT in scripts/app-identity.mjs is EMPTY (no E2E_DEFAULT_PORT\n' + '    at install). Until you state it, e2e-full needs E2E_PORT and the lease does not reap.') +
 			'\n    Point playwright.config at it, with `const port = process.env.E2E_PORT || DEFAULT_PORT;`:\n' +
 			'      use.baseURL                      `http://localhost:${port}`\n' +
 			'      webServer.port                   Number(port)   (or webServer.url)\n' +
 			`      webServer.command                \`${d.pm.run} dev ${d.pm.name === 'npm' ? '-- ' : ''}--port \${port} --strictPort\`\n` +
 			'                                       (your dev script, and its own port flag if it is not Vite)\n' +
 			'      webServer.reuseExistingServer    false, or true: both work\n' +
-			'    Playwright\'s webServer starts the dev server on every path (e2e-full.sh, a leased\n' +
+			"    Playwright's webServer starts the dev server on every path (e2e-full.sh, a leased\n" +
 			'    `playwright test`, record-red-arm) and no script starts one, so the command must listen\n' +
 			'    on that port, or Playwright times out on a port nothing serves. With false, a server\n' +
 			'    already up on the port stops the run and names the port; with true Playwright adopts it.\n' +
@@ -639,9 +656,7 @@ if (opts.lefthook) {
 			);
 		}
 	} else {
-		const unwritten = Object.entries(blocks).filter(
-			([key]) => !new RegExp(`^${key}:`, 'm').test(existing),
-		);
+		const unwritten = Object.entries(blocks).filter(([key]) => !new RegExp(`^${key}:`, 'm').test(existing));
 		const present = Object.keys(blocks).filter((key) => new RegExp(`^${key}:`, 'm').test(existing));
 		if (unwritten.length && !opts.dryRun) {
 			writeFileSync(abs, `${existing.replace(/\n*$/, '\n')}\n${unwritten.map(([, v]) => v).join('\n\n')}\n`);
@@ -660,14 +675,9 @@ if (opts.lefthook) {
 			const lacking = missingLefthookJobs(existing, blocks).filter((j) => j.name !== 'review-undone');
 			if (lacking.length) {
 				notes.push(
-					'lefthook.yml lacks these jobs that repo-gates\' blocks have. Add each one under its\n' +
-						'    hook block\'s `commands:`, as printed (each job at four spaces):\n' +
-						[...new Set(lacking.map((j) => j.hook))]
-							.map((hook) => [
-								`    under \`${hook}:\`:`,
-								...lacking.filter((j) => j.hook === hook).map((j) => j.yaml),
-							].join('\n'))
-							.join('\n'),
+					"lefthook.yml lacks these jobs that repo-gates' blocks have. Add each one under its\n" +
+						"    hook block's `commands:`, as printed (each job at four spaces):\n" +
+						[...new Set(lacking.map((j) => j.hook))].map((hook) => [`    under \`${hook}:\`:`, ...lacking.filter((j) => j.hook === hook).map((j) => j.yaml)].join('\n')).join('\n'),
 				);
 			}
 		}
@@ -676,7 +686,7 @@ if (opts.lefthook) {
 		if (board.on && present.includes('pre-merge-commit') && !existing.includes('scripts/check-review-undone.mjs')) {
 			notes.push(
 				'lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it. Add\n' +
-					'    these two lines under that block\'s `commands:`, as printed (the job at four spaces):\n' +
+					"    these two lines under that block's `commands:`, as printed (the job at four spaces):\n" +
 					'    review-undone:\n' +
 					'      run: node scripts/check-review-undone.mjs\n' +
 					'    Until they are added, an undone review item is caught by the gate run (the\n' +
@@ -698,13 +708,11 @@ if (opts.lefthook) {
 		notes.push(
 			(blocks['pre-merge-commit']
 				? d.deps.lefthook
-					? `${noLint}, so the pre-merge-commit hook lints NOTHING (it runs only\n` +
-						`    ${mergeRuns}) — nothing local will lint the tree a merge produces.`
+					? `${noLint}, so the pre-merge-commit hook lints NOTHING (it runs only\n` + `    ${mergeRuns}) — nothing local will lint the tree a merge produces.`
 					: `${noLint}, and lefthook is not a dependency, so no pre-merge-commit hook runs\n` +
 						`    (the one in lefthook.yml would lint NOTHING: it runs only ${mergeRuns}) — nothing\n` +
 						'    local will lint the tree a merge produces.'
-				: `${noLint}, so NO pre-merge-commit hook was written — nothing\n` +
-					'    local will check the tree a merge produces.') +
+				: `${noLint}, so NO pre-merge-commit hook was written — nothing\n` + '    local will check the tree a merge produces.') +
 				' Two branches can each add one\n' +
 				`    individually-clean change that together is broken. Mitigate by merging\n` +
 				`    locally and running \`${gatesCmd}\` on the merge commit before pushing.`,
@@ -813,10 +821,8 @@ if (opts.laneParts) {
 	put('LANES.md', resolveSections(fill(read('LANES.md')), { board: board.on }));
 	notes.push(
 		'Lanes need your test runner to read E2E_PORT, or two lanes silently test\n' +
-			'    each other\'s tree. For Playwright: ' +
-			(d.playwright
-				? 'baseURL, webServer.port and the port in\n    webServer.command, all from'
-				: 'baseURL and webServer.port both from\n   ') +
+			"    each other's tree. For Playwright: " +
+			(d.playwright ? 'baseURL, webServer.port and the port in\n    webServer.command, all from' : 'baseURL and webServer.port both from\n   ') +
 			' process.env.E2E_PORT.',
 	);
 }
@@ -874,7 +880,13 @@ if (opts.drift) {
 		// Exact: the printer is measured against this one version (see OXC_PARSER in lib/plan.js).
 		const parserCommand = addCommand(d.pm, [`oxc-parser@${OXC_PARSER}`], { exact: true });
 		// `leaves`: what the package brings back. The gates left out, and the kept ones that fail without it.
-		missing.push({ part: 'drift', layers: ['drift'], packages: ['oxc-parser'], command: parserCommand, leaves: PARSER_GATES.filter((g) => driftNeeds.leftOut.includes(g) || driftNeeds.keptFailing.includes(g)) });
+		missing.push({
+			part: 'drift',
+			layers: ['drift'],
+			packages: ['oxc-parser'],
+			command: parserCommand,
+			leaves: PARSER_GATES.filter((g) => driftNeeds.leftOut.includes(g) || driftNeeds.keptFailing.includes(g)),
+		});
 		if (driftNeeds.leftOut.length) {
 			notes.push(
 				`${driftNeeds.leftOut.join(' / ')} were NOT installed: they parse with\n` +
@@ -908,7 +920,7 @@ if (opts.drift) {
 	if (nodeNote) notes.push(nodeNote);
 	notes.push(
 		`The ratchet gates (${d.driftParser.on ? 'test-clones, type-laundering, breakpoints' : 'breakpoints'}) ship with an\n` +
-			'    EMPTY allowlist/baseline, because repo-gates does not know this repo\'s own\n' +
+			"    EMPTY allowlist/baseline, because repo-gates does not know this repo's own\n" +
 			'    history. While a gate finds nothing to count it exits 0 with "nothing to hold yet"\n' +
 			'    and its row in the gate run reads `skip`, not `ok`; it exits 1 on the\n' +
 			'    first finding it counts, against the empty baseline, until seeded — commit this install FIRST (the\n' +
@@ -916,9 +928,7 @@ if (opts.drift) {
 			'    `node scripts/check-breakpoints.mjs --write --raise-baseline` (every site\n' +
 			'    reads as an ADD against an empty file, so the first write needs\n' +
 			'    --raise-baseline), then commit the seed.' +
-			(d.driftParser.on
-				? ' `mirrors` has no baseline and\n    needs no seed; it holds whatever `@mirrors` annotations already exist.'
-				: ''),
+			(d.driftParser.on ? ' `mirrors` has no baseline and\n    needs no seed; it holds whatever `@mirrors` annotations already exist.' : ''),
 	);
 }
 
@@ -928,10 +938,7 @@ if (opts.ai && opts.laneParts) {
 	copy('scripts/hooks/lane-first-guard.mjs');
 	copy('scripts/lib/git-env.mjs');
 } else if (layers.detail.ai.partsLeftOut.length) {
-	notes.push(
-		'lane-first-guard was NOT installed: it refuses an agent\'s edit to src/ or scripts/ in the\n' +
-			'    main checkout and sends it to scripts/lane.sh, which only --with-lanes installs.',
-	);
+	notes.push("lane-first-guard was NOT installed: it refuses an agent's edit to src/ or scripts/ in the\n" + '    main checkout and sends it to scripts/lane.sh, which only --with-lanes installs.');
 }
 if (claude.edit) hostEdit(claude.edit);
 if (opts.ai) {
@@ -942,7 +949,7 @@ if (opts.ai) {
 	// directory (a second account) keeps its memory there, and the seed placed under ~/.claude is never read.
 	const claudeHome = process.env.CLAUDE_CONFIG_DIR || '~/.claude';
 	notes.push(
-		'Memory seed NOT written: Claude Code keeps a project\'s memory outside the repository, in\n' +
+		"Memory seed NOT written: Claude Code keeps a project's memory outside the repository, in\n" +
 			`    ${claudeHome}/projects/${root.replace(/[^A-Za-z0-9]/g, '-')}/memory/ (the checkout's path with every\n` +
 			"    character that is not a letter or digit as '-'), and repo-gates writes only inside the repo.\n" +
 			`    The seed, a pointer index and nothing else, is ${join(PAYLOAD, 'memory/MEMORY.md')};\n` +
@@ -970,10 +977,7 @@ if (board.on) {
 	copy('docs/board.jsonl');
 	copy('docs/PARKED.md');
 	const suppression = PARKED_SUPPRESSION_CANDIDATES.filter((f) => done.includes(f) || existsSync(join(root, f)));
-	put(
-		'scripts/check-parked-items.mjs',
-		fill(read('scripts/check-parked-items.mjs')).replace('@@PARKED_SUPPRESSION_FILES@@', suppressionFilesArray(suppression)),
-	);
+	put('scripts/check-parked-items.mjs', fill(read('scripts/check-parked-items.mjs')).replace('@@PARKED_SUPPRESSION_FILES@@', suppressionFilesArray(suppression)));
 	// A kept board.mjs holds the branch it was written with, not the one computed now.
 	const boardBranch = done.includes('scripts/lib/board.mjs')
 		? ciBranch.name
@@ -989,9 +993,7 @@ if (board.on) {
 			'    \`node scripts/check-parked-items.mjs --write --raise-baseline\` (the first row\n' +
 			'    is a raise; write its reason into the baseline), and commit. board-sync is\n' +
 			'    skipped in CI by name, with its reason in scripts/gates.sh: no bd on a runner.' +
-			(suppression.length
-				? `\n    parked-items also refuses an untagged deferral word in: ${suppression.join(', ')}.`
-				: '') +
+			(suppression.length ? `\n    parked-items also refuses an untagged deferral word in: ${suppression.join(', ')}.` : '') +
 			'\n    review-undone and lane-pending read docs/reviews/ and docs/lanes/ and read `skip`\n' +
 			'    until a report is tracked there; review-undone is also the pre-merge-commit job.\n' +
 			'    scripts/review-undone-baseline.json ships EMPTY: reports merged before this install\n' +
@@ -1020,8 +1022,7 @@ if (hooks.action === 'bd-chain') {
 	}
 	notes.push(
 		(hooks.layout === 'default'
-			? "bd's shims are in git's default hooks dir, which is not tracked and not shared: each clone needs\n" +
-				'    `bd hooks install` and `repo-gates init` run in it.\n    '
+			? "bd's shims are in git's default hooks dir, which is not tracked and not shared: each clone needs\n" + '    `bd hooks install` and `repo-gates init` run in it.\n    '
 			: '') +
 			"bd owns the git hooks. bd's shims run lefthook's jobs only when `bd` is on PATH; without it\n" +
 			(receipts.on
@@ -1078,16 +1079,16 @@ const bdOwned = bdOwnedPaths(root);
 const fmtPlan = formatterPlan(d);
 if (d.biome) {
 	notes.push(
-		'biome: every file installed is a plain copy in the payload\'s style (tabs, single quotes), so the\n' +
-			'    host\'s biome will rewrite them: the pre-commit fixer does it to whatever it stages, and\n' +
+		"biome: every file installed is a plain copy in the payload's style (tabs, single quotes), so the\n" +
+			"    host's biome will rewrite them: the pre-commit fixer does it to whatever it stages, and\n" +
 			'    `biome-check` is red on the rest. Format them ONCE, now, so the install commit holds the\n' +
-			'    host\'s style and the first gate run is green (it formats exactly what this install wrote or\n' +
+			"    host's style and the first gate run is green (it formats exactly what this install wrote or\n" +
 			'    changed, so run it before anything else changes the tree):\n' +
 			`      git ls-files --modified --others --exclude-standard -z | xargs -0 ${d.pm.exec} biome check --write --no-errors-on-unmatched --files-ignore-unknown=true\n` +
-			'    The installed files pass biome\'s recommended lint rules; this command is formatting only.' +
+			"    The installed files pass biome's recommended lint rules; this command is formatting only." +
 			(bdOwned.length
 				? `\n    NOT yours to format: ${bdOwned.map((p) => (p === 'AGENTS.md' ? p : `${p}/`)).join(', ')} — bd writes them in its own style\n` +
-						'    and rewrites them on its next run; the biome.json line above keeps biome off them.'
+					'    and rewrites them on its next run; the biome.json line above keeps biome off them.'
 				: ''),
 	);
 }
@@ -1105,9 +1106,9 @@ if (fmtPlan.owner === 'prettier' || fmtPlan.owner === 'oxfmt') {
 			`      git ls-files --modified --others --exclude-standard -z | xargs -0 -r ${d.pm.exec} ${write}` +
 			(bdOwned.length
 				? `\n    NOT yours to format: ${bdOwned.map((p) => (p === 'AGENTS.md' ? p : `${p}/`)).join(', ')} — bd writes them in its own style\n` +
-						`    and rewrites them on its next run. Keep ${tool} off them: add these lines to .prettierignore (${tool === 'oxfmt' ? 'oxfmt' : 'prettier and oxfmt'} read${tool === 'oxfmt' ? 's' : ''} it):\n` +
-						bdOwned.map((p) => `      ${p === 'AGENTS.md' ? p : `${p}/`}`).join('\n') +
-						'\n    repo-gates does not edit .prettierignore.'
+					`    and rewrites them on its next run. Keep ${tool} off them: add these lines to .prettierignore (${tool === 'oxfmt' ? 'oxfmt' : 'prettier and oxfmt'} read${tool === 'oxfmt' ? 's' : ''} it):\n` +
+					bdOwned.map((p) => `      ${p === 'AGENTS.md' ? p : `${p}/`}`).join('\n') +
+					'\n    repo-gates does not edit .prettierignore.'
 				: ''),
 	);
 }
@@ -1116,9 +1117,9 @@ if (fmtPlan.losers.length) {
 	notes.push(
 		`formatters: ${[fmtPlan.owner, ...fmtPlan.losers].join(', ')} all format this repo's files, and two formatters undo each other (measured:\n` +
 			'    after `biome check --write` both `prettier --check` and `oxfmt --check` exit 1, and the other way\n' +
-			'    round), so each fixer would rewrite the last one\'s work and one gate row would stay red. One is\n' +
+			"    round), so each fixer would rewrite the last one's work and one gate row would stay red. One is\n" +
 			`    wired, by a fixed order (biome, then oxfmt, then prettier): ${fmtPlan.owner}. ${fmtPlan.losers.join(', ')} ${fmtPlan.losers.length > 1 ? 'get' : 'gets'} no gate row and no pre-commit fixer.\n` +
-			'    To wire another instead, leave it as the only formatter (remove the others\' dependency and config;\n' +
+			"    To wire another instead, leave it as the only formatter (remove the others' dependency and config;\n" +
 			'    for biome, `"formatter": { "enabled": false }` in biome.json keeps it as a linter only), then re-run.',
 	);
 }
@@ -1179,7 +1180,7 @@ if (unrecordedFiles.length) {
 			'    for them (they were installed before the record existed), so this run cannot tell an old\n' +
 			'    copy from an edit made on purpose:\n' +
 			unrecordedFiles.map((f) => `      ${f}`).join('\n') +
-			'\n    This list is printed once: the record now holds this payload\'s version for them. To take\n' +
+			"\n    This list is printed once: the record now holds this payload's version for them. To take\n" +
 			'    the new version of one, re-run with --refresh <path>, then read `git diff`.' +
 			unitLine(unrecordedFiles),
 	);

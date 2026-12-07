@@ -22,10 +22,7 @@ const init = (cwd, ...args) => {
 /** A host on `trunk`, with lefthook as a dependency (a stub binary) so the receipts gate is installed. */
 function trunkHost({ originHead = false, board = false, branch = 'trunk', remoteBranch = 'trunk' } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-trunk-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, devDependencies: { lefthook: '^1.0.0' } }),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, devDependencies: { lefthook: '^1.0.0' } }));
 	writeFileSync(join(dir, '.gitignore'), 'node_modules\n');
 	mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true });
 	writeFileSync(join(dir, 'node_modules/.bin/lefthook'), '#!/bin/sh\nexit 0\n');

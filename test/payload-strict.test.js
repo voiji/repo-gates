@@ -34,9 +34,7 @@ const STRICT = {
 };
 
 test('payload tests/*.ts type-check under strict + noUncheckedIndexedAccess + exactOptionalPropertyTypes', { skip }, () => {
-	const files = execFileSync('git', ['ls-files', 'payload/tests/*.ts', 'payload/tests/**/*.ts'], { cwd: ROOT, encoding: 'utf8' })
-		.split('\n')
-		.filter(Boolean);
+	const files = execFileSync('git', ['ls-files', 'payload/tests/*.ts', 'payload/tests/**/*.ts'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
 	assert.ok(files.length >= 4, `payload tests/ TypeScript files found: ${files.join(', ')}`);
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-strict-'));
 	writeFileSync(

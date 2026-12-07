@@ -16,10 +16,7 @@ const run = (cwd, ...args) => execFileSync(process.execPath, [CLI, ...args], { c
 
 function laneFixture(lock) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' } }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' } }, null, 2));
 	writeFileSync(join(dir, 'eslint.config.js'), 'export default [];\n');
 	if (lock) writeFileSync(join(dir, lock), '');
 	git(dir, 'init', '-q', '-b', 'main');
@@ -33,13 +30,11 @@ function laneFixture(lock) {
 
 // A port range no real lane uses (`rm` kills whatever listens on a lane's port).
 const ENV = { ...process.env, LANE_SKIP_INSTALL: '1', LANE_PORT_BASE: String(30000 + (process.pid % 25) * 100) };
-const lane = (cwd, ...args) =>
-	execFileSync('bash', ['scripts/lane.sh', ...args], { cwd, encoding: 'utf8', env: ENV });
+const lane = (cwd, ...args) => execFileSync('bash', ['scripts/lane.sh', ...args], { cwd, encoding: 'utf8', env: ENV });
 const laneDirOf = (dir, name) => join(dirname(dir), `${basename(dir)}-${name}`);
 
 /** Run a command in a lane shell: `.lane-env` sourced first, as a user does. */
-const inLane = (laneDir, cmd) =>
-	spawnSync('bash', ['-c', `. ./.lane-env; ${cmd}`], { cwd: laneDir, encoding: 'utf8' });
+const inLane = (laneDir, cmd) => spawnSync('bash', ['-c', `. ./.lane-env; ${cmd}`], { cwd: laneDir, encoding: 'utf8' });
 
 // --- git-guard.sh -----------------------------------------------------------
 

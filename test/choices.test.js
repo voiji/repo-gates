@@ -85,8 +85,7 @@ const SHAPES = {
 	vitest: { make: () => host({ pkg: VT }), bd: false, on: { drift: 'vitest dependency' } },
 	'vitest config file': { make: () => host({ files: { 'vitest.config.ts': 'export default {};\n' } }), bd: false, on: { drift: 'vitest.config.ts' } },
 	'every layer on disk': {
-		make: () =>
-			host({ files: { '.beads/.keep': '', 'scripts/e2e-lease.sh': '', 'scripts/board-sync.mjs': '', '.claude/skills/earn-the-green/SKILL.md': '', 'tests/drift-referents.test.ts': '' } }),
+		make: () => host({ files: { '.beads/.keep': '', 'scripts/e2e-lease.sh': '', 'scripts/board-sync.mjs': '', '.claude/skills/earn-the-green/SKILL.md': '', 'tests/drift-referents.test.ts': '' } }),
 		bd: true,
 		on: { lanes: 'scripts/e2e-lease.sh', board: 'scripts/board-sync.mjs', ai: '.claude/skills/earn-the-green/SKILL.md', drift: 'tests/drift-referents.test.ts' },
 	},
@@ -123,7 +122,11 @@ for (const [name, shape] of Object.entries(SHAPES)) {
 		const flags = json.inferred.flags;
 		const dry = run(dir, ['--dry-run', ...flags], { bd: shape.bd });
 		assert.equal(dry.status, 0, `${dry.stdout}${dry.stderr}`);
-		const line = (prefix) => dry.stdout.split('\n').find((l) => l.trim().startsWith(prefix))?.trim() ?? '';
+		const line = (prefix) =>
+			dry.stdout
+				.split('\n')
+				.find((l) => l.trim().startsWith(prefix))
+				?.trim() ?? '';
 		const onInReport = {
 			lanes: /^lanes-e2e: (installed|kept)/.test(line('lanes-e2e:')),
 			board: /^board: (installed|kept)/.test(line('board:')),
@@ -200,7 +203,13 @@ test('the inference is computed once: the object the installer builds from the s
 	assert.equal(typeof inferPlan, 'function');
 	const { json } = plan(SHAPES.playwright.make());
 	// inferPlan is pure: the same facts give the same answer twice and change nothing it was given.
-	const facts = { d: { playwright: true, playwrightWhy: '@playwright/test dependency', vitest: false, beads: false, bd: false, claudeMd: false, claudeDir: false }, onDisk: Object.fromEntries(LAYERS.map((l) => [l, { found: false, marker: 'x' }])), boardMissing: ['`bd` is not on the PATH'], hostChoices: null, missing: [] };
+	const facts = {
+		d: { playwright: true, playwrightWhy: '@playwright/test dependency', vitest: false, beads: false, bd: false, claudeMd: false, claudeDir: false },
+		onDisk: Object.fromEntries(LAYERS.map((l) => [l, { found: false, marker: 'x' }])),
+		boardMissing: ['`bd` is not on the PATH'],
+		hostChoices: null,
+		missing: [],
+	};
 	const frozen = JSON.stringify(facts);
 	const a = inferPlan(facts);
 	assert.deepEqual(inferPlan(facts), a);
@@ -232,7 +241,10 @@ test('Playwright row: present without Playwright, one command per package manage
 		assert.match(row.needs, /red-arms/);
 	}
 	// The PMS table is where those commands come from: no manager is missing from the rows above.
-	assert.deepEqual(PM_ROWS.map((r) => r[0]), PMS.map((p) => p.name));
+	assert.deepEqual(
+		PM_ROWS.map((r) => r[0]),
+		PMS.map((p) => p.name),
+	);
 });
 
 test('Playwright row: parts equal what the lanes layer leaves out, and every row carries its id', () => {
@@ -247,7 +259,10 @@ test('Playwright row: parts equal what the lanes layer leaves out, and every row
 
 test('Playwright row: absent when Playwright is detected, by dependency or by config file', () => {
 	for (const make of [() => host({ pkg: PW }), () => host({ files: { 'playwright.config.js': 'module.exports = {};\n' } })]) {
-		assert.equal(plan(make()).json.missingPackages.find((m) => m.part === 'lanes'), undefined);
+		assert.equal(
+			plan(make()).json.missingPackages.find((m) => m.part === 'lanes'),
+			undefined,
+		);
 	}
 });
 
@@ -318,7 +333,7 @@ test('.repo-gates.json: an answer to the old typescript drift row is unused, wit
 	assert.equal(json.hostChoices.unusedWhy.typescript.includes('\n'), false, 'one line');
 });
 
-test('inferred mode answers skip for the oxc-parser row on a Node below the parser\'s floor, and says so', async () => {
+test("inferred mode answers skip for the oxc-parser row on a Node below the parser's floor, and says so", async () => {
 	const { inferPlan } = await import('../lib/infer.js');
 	const { OXC_PARSER_NODE, parserNodeFor } = await import('../lib/plan.js');
 	// No pin in an empty directory: the installer's Node decides, passed in so the suite need not run on that Node.
@@ -387,7 +402,7 @@ for (const [name, o] of [
 	});
 }
 
-test('a host pin in the parser\'s range decides install even where the installer\'s own Node is below it', async () => {
+test("a host pin in the parser's range decides install even where the installer's own Node is below it", async () => {
 	const { parserNodeFor } = await import('../lib/plan.js');
 	const dir = mkdtempSync(join(tmpdir(), 'rg-pin-'));
 	writeFileSync(join(dir, '.nvmrc'), '22.12.0\n');
@@ -453,7 +468,10 @@ test('.repo-gates.json: a plain install ignores it, even a bad one, and writes t
 	assert.equal(dry.status, 0, dry.stderr);
 	const good = withChoices({ layers: { lanes: 'on', board: 'on', ai: 'on', drift: 'on' } });
 	const bare = host();
-	const layersOf = (dir) => run(dir, ['--dry-run']).stdout.split('\n').filter((l) => /^ {4}(core|lanes-e2e|board|ai):/.test(l));
+	const layersOf = (dir) =>
+		run(dir, ['--dry-run'])
+			.stdout.split('\n')
+			.filter((l) => /^ {4}(core|lanes-e2e|board|ai):/.test(l));
 	assert.deepEqual(layersOf(good), layersOf(bare), 'answers the plain install never read');
 	assert.ok(!run(good, ['--dry-run']).stdout.includes('tests/drift-referents.test.ts'));
 	// The installer never writes the file, and --plan-json leaves it as it was.
@@ -530,7 +548,10 @@ test('the layers the picked question offers are the layers of the object, read f
 	const { json } = plan(host());
 	const named = LAYERS.filter((l) => new RegExp(`\`${l}\``).test(STEP2));
 	assert.deepEqual(named, Object.keys(json.layers), 'step 2 names every layer the object has');
-	assert.deepEqual(Object.keys(json.layers), LAYERS.filter((l) => l in json.inferred));
+	assert.deepEqual(
+		Object.keys(json.layers),
+		LAYERS.filter((l) => l in json.inferred),
+	);
 	// And no layer name of the question is one the object lacks: the layer checkbox line lists backticked names only.
 	const line = flat(STEP2).match(/1\. The layers [^.]*\./)?.[0] ?? '';
 	for (const name of spans(line)) assert.ok(name in json.layers, `\`${name}\` is a layer of the object`);
@@ -543,7 +564,13 @@ test('every JSON key the skill reads in steps 1 and 2 is in a real --plan-json, 
 	const refusal = plan(host(), ['--with-ai', '--no-ai']).json;
 	const sample = { ...ok, missingPackages: missing.missingPackages, hostChoices: plan(withChoices({ packages: { vitest: 'self' } })).json.hostChoices };
 	const roots = new Set(['inferred', 'layers', 'hostChoices', 'missingPackages', 'packageManager', 'detected', 'hooks', 'refusal', 'hostFiles', 'stack']);
-	const paths = [...new Set(spans(`${STEP1}\n${STEP2}`).map((x) => x.replace(/\[\]/g, '')).filter((s) => /^[a-zA-Z]+(\[\])?(\.(<[a-z]+>|[a-zA-Z]+(\[\])?))*$/.test(s) && roots.has(s.split(/[.[]/)[0])))];
+	const paths = [
+		...new Set(
+			spans(`${STEP1}\n${STEP2}`)
+				.map((x) => x.replace(/\[\]/g, ''))
+				.filter((s) => /^[a-zA-Z]+(\[\])?(\.(<[a-z]+>|[a-zA-Z]+(\[\])?))*$/.test(s) && roots.has(s.split(/[.[]/)[0])),
+		),
+	];
 	assert.ok(paths.length >= 12, `read ${paths.length} key paths: ${paths}`);
 	const resolve = (obj, segs) => {
 		if (!segs.length) return true;
@@ -555,7 +582,18 @@ test('every JSON key the skill reads in steps 1 and 2 is in a real --plan-json, 
 	};
 	const bad = paths.filter((p) => !(resolve(sample, p.split('.')) || resolve(refusal, p.split('.'))));
 	assert.deepEqual(bad, []);
-	for (const needed of ['inferred.flags', 'inferred.<name>', 'inferred.packages', 'hostChoices', 'refusal', 'missingPackages', 'packageManager.name', 'stack.verdict', 'stack.reasons', 'layers.<name>.removable']) {
+	for (const needed of [
+		'inferred.flags',
+		'inferred.<name>',
+		'inferred.packages',
+		'hostChoices',
+		'refusal',
+		'missingPackages',
+		'packageManager.name',
+		'stack.verdict',
+		'stack.reasons',
+		'layers.<name>.removable',
+	]) {
 		assert.ok(paths.includes(needed) || paths.some((p) => p.startsWith(`${needed}.`)), `the skill reads \`${needed}\``);
 	}
 });
@@ -569,7 +607,7 @@ test('step 1 runs --plan-json with every layer flag off, ends on a refusal key, 
 	assert.match(s, /installer (now )?reports [^.]*itself/i);
 });
 
-test('no web-app-only refusal remains: a TypeScript repository without Playwright takes core plus the owner\'s picks', () => {
+test("no web-app-only refusal remains: a TypeScript repository without Playwright takes core plus the owner's picks", () => {
 	assert.doesNotMatch(SKILL.split('\n').slice(0, 5).join('\n'), /web app/i, 'the frontmatter');
 	assert.doesNotMatch(ALL, /ask whether this is a web app/i);
 	assert.doesNotMatch(ALL, /refuse \(out of scope\)/i);
@@ -659,7 +697,7 @@ test('step 3 writes .repo-gates.json after the approval and commits it before th
 
 // ---- L3: a lanes layer kept from disk without Playwright names the Playwright parts it leaves out
 
-test('L3: a lanes layer kept from disk without Playwright names the Playwright parts, and they equal the Playwright row\'s leaves', () => {
+test("L3: a lanes layer kept from disk without Playwright names the Playwright parts, and they equal the Playwright row's leaves", () => {
 	// A host that ran --with-lanes without Playwright: lane.sh and the marker are on disk.
 	const dir = host({ files: { 'scripts/e2e-lease.sh': '', 'scripts/lane.sh': '' } });
 	const { json } = plan(dir);
@@ -685,8 +723,19 @@ test('L4: the board rule of lib/infer.js is boardFor(d) of lib/plan.js: the evid
 	assert.match(src, /\bboardFor\b/);
 	assert.doesNotMatch(src, /d\.beads\s*&&\s*d\.bd|d\.bd\s*&&\s*d\.beads/);
 	const { inferPlan } = await import('../lib/infer.js');
-	for (const d of [{ bd: true, beads: true }, { bd: true, beads: false }, { bd: false, beads: true }, { bd: false, beads: false }]) {
-		const facts = { d: { ...d, playwright: false, vitest: false, claudeMd: false, claudeDir: false }, onDisk: Object.fromEntries(LAYERS.map((l) => [l, { found: false, marker: 'x' }])), boardMissing: boardFor(d).missing, hostChoices: null, missing: [] };
+	for (const d of [
+		{ bd: true, beads: true },
+		{ bd: true, beads: false },
+		{ bd: false, beads: true },
+		{ bd: false, beads: false },
+	]) {
+		const facts = {
+			d: { ...d, playwright: false, vitest: false, claudeMd: false, claudeDir: false },
+			onDisk: Object.fromEntries(LAYERS.map((l) => [l, { found: false, marker: 'x' }])),
+			boardMissing: boardFor(d).missing,
+			hostChoices: null,
+			missing: [],
+		};
 		const b = inferPlan(facts).layers.board;
 		assert.equal(b.on, boardFor(d).on, JSON.stringify(d));
 		assert.equal(b.evidence, boardFor(d).on ? '.beads/' : boardFor(d).missing.join(', and '), JSON.stringify(d));
@@ -741,10 +790,22 @@ test('L2: the skill shows a kept layer as kept, does not offer it, takes inferre
 test('L1: every tool row of preflight.md says when it applies, by a key of the object, and the keys are in a real --plan-json', () => {
 	const table = /\| command \| expected output \|[^\n]*\n\|[-| ]+\|\n((?:\|.*\n)+)/.exec(REFS['preflight.md'] + '\n');
 	assert.ok(table, 'the tool table of preflight.md was read wrong');
-	const header = /\| command \|[^\n]*/.exec(REFS['preflight.md'])[0].split('|').slice(1, -1).map((c) => c.trim());
+	const header = /\| command \|[^\n]*/
+		.exec(REFS['preflight.md'])[0]
+		.split('|')
+		.slice(1, -1)
+		.map((c) => c.trim());
 	const at = header.indexOf('applies when');
 	assert.ok(at >= 0, `the table has an "applies when" column: ${header}`);
-	const rows = table[1].split('\n').filter(Boolean).map((r) => r.split('|').slice(1, -1).map((c) => c.trim()));
+	const rows = table[1]
+		.split('\n')
+		.filter(Boolean)
+		.map((r) =>
+			r
+				.split('|')
+				.slice(1, -1)
+				.map((c) => c.trim()),
+		);
 	assert.ok(rows.length >= 10);
 	const { json } = plan(host());
 	const resolve = (obj, segs) => segs.every((k) => (obj = obj?.[k]) !== undefined);
@@ -778,12 +839,30 @@ const STACK_SHAPES = [
 	['two managers', TS, ['bun.lock', 'yarn.lock', 'tsconfig.json'], 'refused', /^lockfiles of more than one package manager are present: bun\.lock, yarn\.lock$/],
 	['no typescript', {}, ['pnpm-lock.yaml', 'tsconfig.json'], 'refused', /^typescript is not a dependency$/],
 	['no tsconfig', TS, ['package-lock.json'], 'refused', /^no tsconfig\.json$/],
-	['no lockfile, declared pnpm', noPm({ ['package' + 'Manager']: 'pnpm@10.0.0' }), ['tsconfig.json'], 'stop', /^packageManager is pnpm but there is no lockfile yet \(repo-gates picks the package manager by lockfile\): the owner runs pnpm install, then start over$/],
-	['yarn pnp', TS, ['yarn.lock', '.pnp.cjs', 'tsconfig.json'], 'refused', /^yarn Plug-n-Play host \(no node_modules, so plain node and CI cannot import typescript\): the owner sets nodeLinker: node-modules in \.yarnrc\.yml and reinstalls$/],
+	[
+		'no lockfile, declared pnpm',
+		noPm({ ['package' + 'Manager']: 'pnpm@10.0.0' }),
+		['tsconfig.json'],
+		'stop',
+		/^packageManager is pnpm but there is no lockfile yet \(repo-gates picks the package manager by lockfile\): the owner runs pnpm install, then start over$/,
+	],
+	[
+		'yarn pnp',
+		TS,
+		['yarn.lock', '.pnp.cjs', 'tsconfig.json'],
+		'refused',
+		/^yarn Plug-n-Play host \(no node_modules, so plain node and CI cannot import typescript\): the owner sets nodeLinker: node-modules in \.yarnrc\.yml and reinstalls$/,
+	],
 	['yarn pnp loader', TS, ['yarn.lock', '.pnp.loader.mjs', 'tsconfig.json'], 'refused', /Plug-n-Play/],
 	['yarn pnp with node_modules', TS, ['yarn.lock', '.pnp.cjs', 'node_modules/.yarn-integrity', 'tsconfig.json'], 'supported', null],
 	['yarn with node_modules', TS, ['yarn.lock', 'node_modules/.yarn-integrity', 'tsconfig.json'], 'supported', null],
-	['pm unknown', noPm({ ['package' + 'Manager']: 'deno@1.0.0' }), ['tsconfig.json'], 'stop', /^packageManager is deno@1\.0\.0, which is not bun, pnpm, yarn or npm, and there is no lockfile: the owner installs with a supported package manager first, then start over$/],
+	[
+		'pm unknown',
+		noPm({ ['package' + 'Manager']: 'deno@1.0.0' }),
+		['tsconfig.json'],
+		'stop',
+		/^packageManager is deno@1\.0\.0, which is not bun, pnpm, yarn or npm, and there is no lockfile: the owner installs with a supported package manager first, then start over$/,
+	],
 	['no lockfile, no field', TS, ['tsconfig.json'], 'stop', /^no lockfile and no packageManager field: the owner installs with their package manager first, then start over$/],
 	['several reasons', {}, ['bun.lock', 'yarn.lock'], 'refused', /typescript is not a dependency/],
 	['no lockfile and no typescript is a refusal, not a stop', {}, ['tsconfig.json'], 'refused', /no lockfile/],
@@ -795,7 +874,11 @@ test('L5: `stack` of the object is the verdict the old node -e gave, on the 13 s
 		const { json } = plan(dir);
 		assert.deepEqual(Object.keys(json.stack), ['verdict', 'reasons'], name);
 		assert.equal(json.stack.verdict, verdict, `${name}: ${JSON.stringify(json.stack)}`);
-		if (reason) assert.ok(json.stack.reasons.some((r) => reason.test(r)), `${name}: ${json.stack.reasons}`);
+		if (reason)
+			assert.ok(
+				json.stack.reasons.some((r) => reason.test(r)),
+				`${name}: ${json.stack.reasons}`,
+			);
 		else assert.deepEqual(json.stack.reasons, [], name);
 	}
 	assert.ok(STACK_SHAPES.length >= 13);
@@ -826,12 +909,15 @@ test('L6: the lefthook row names what is left out and carries the one line the t
 	assert.equal(json.hooks.action, 'none');
 	assert.equal(json.hooks.receipts.reason, 'lefthook-not-dependency');
 	// With lefthook a dependency there is no row.
-	assert.equal(plan(host({ pkg: { devDependencies: { lefthook: '2.1.12' } } })).json.missingPackages.find((m) => m.id === 'lefthook'), undefined);
+	assert.equal(
+		plan(host({ pkg: { devDependencies: { lefthook: '2.1.12' } } })).json.missingPackages.find((m) => m.id === 'lefthook'),
+		undefined,
+	);
 	// The skill prints the line of the row, in inferred mode too, and has no sentence of its own for it.
 	const s = flat(STEP2);
 	assert.match(s, /`line`[^.]*row/);
 	assert.match(s, /`line`[\s\S]{0,200}inferred mode/i);
-	assert.ok(!ALL.includes(row.line), 'the line is the row\'s, not prose of the skill');
+	assert.ok(!ALL.includes(row.line), "the line is the row's, not prose of the skill");
 });
 
 test('a Node pin file that cannot be read (a directory) is skipped, not a crash', async () => {

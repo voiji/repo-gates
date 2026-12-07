@@ -29,8 +29,7 @@ function laneFixture() {
 // Its own port window, apart from lanes.test.js and install.test.js.
 const BASE = 36000 + (process.pid % 20) * 100;
 const ENV = { ...process.env, LANE_SKIP_INSTALL: '1', LANE_PORT_BASE: String(BASE) };
-const laneSh = (cwd, args, env = ENV) =>
-	spawnSync('bash', ['scripts/lane.sh', ...args], { cwd, encoding: 'utf8', env });
+const laneSh = (cwd, args, env = ENV) => spawnSync('bash', ['scripts/lane.sh', ...args], { cwd, encoding: 'utf8', env });
 const laneDirOf = (dir, name) => join(dirname(dir), `${basename(dir)}-${name}`);
 const portOf = (laneDir) => Number(readFileSync(join(laneDir, '.lane-env'), 'utf8').match(/E2E_PORT=(\d+)/)[1]);
 const hash = (name) => Number(execFileSync('cksum', { input: name, encoding: 'utf8' }).split(' ')[0]) % 60;
@@ -132,7 +131,35 @@ test('new on an existing lane says "lane exists", not a port conflict with its o
 test('without lsof, new says the port check was not made and still creates the lane', () => {
 	const dir = laneFixture();
 	const bin = mkdtempSync(join(tmpdir(), 'nolsof-'));
-	for (const t of ['bash', 'git', 'cksum', 'cut', 'sed', 'grep', 'head', 'dirname', 'basename', 'cat', 'mkdir', 'tr', 'awk', 'wc', 'date', 'df', 'nice', 'taskpolicy', 'sort', 'uname', 'rm', 'ls', 'env', 'sleep', 'pgrep', 'find', 'cp']) {
+	for (const t of [
+		'bash',
+		'git',
+		'cksum',
+		'cut',
+		'sed',
+		'grep',
+		'head',
+		'dirname',
+		'basename',
+		'cat',
+		'mkdir',
+		'tr',
+		'awk',
+		'wc',
+		'date',
+		'df',
+		'nice',
+		'taskpolicy',
+		'sort',
+		'uname',
+		'rm',
+		'ls',
+		'env',
+		'sleep',
+		'pgrep',
+		'find',
+		'cp',
+	]) {
 		const w = spawnSync('bash', ['-c', `command -v ${t}`], { encoding: 'utf8' }).stdout.trim();
 		if (w) symlinkSync(w, join(bin, t));
 	}

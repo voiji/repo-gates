@@ -70,8 +70,7 @@ function bdHost() {
 }
 
 /** The commands registered under hooks.PreToolUse, in order. */
-const preToolUse = (dir) =>
-	JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
+const preToolUse = (dir) => JSON.parse(read(dir, '.claude/settings.json')).hooks.PreToolUse.flatMap((g) => g.hooks.map((h) => h.command));
 const OWED = '"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"';
 const GUARD = 'node "$CLAUDE_PROJECT_DIR/scripts/hooks/lane-first-guard.mjs"';
 
@@ -165,13 +164,16 @@ test('a second init is a no-op on every ai-layer file', () => {
 	const before = files.map((f) => read(dir, f));
 	const r = init(dir, ['--with-ai', '--with-lanes']);
 	assert.equal(r.status, 0, r.out);
-	assert.deepEqual(files.map((f) => read(dir, f)), before);
+	assert.deepEqual(
+		files.map((f) => read(dir, f)),
+		before,
+	);
 	assert.match(r.out, /^ {4}\.claude\/settings\.json: present \(block-owed-verification\.sh, lane-first-guard\.mjs already registered\)$/m);
 	assert.match(r.out, /CLAUDE\.md \(process section unchanged\)/);
 	assert.doesNotMatch(r.out, /\+ \.claude\//);
 });
 
-test('an older install\'s relative verify-owed command counts as registered and is not added twice', () => {
+test("an older install's relative verify-owed command counts as registered and is not added twice", () => {
 	const dir = host();
 	mkdirSync(join(dir, '.claude'));
 	const old = '{\n  "hooks": {\n    "PreToolUse": [\n      { "matcher": "Bash", "hooks": [{ "type": "command", "command": ".claude/hooks/block-owed-verification.sh" }] }\n    ]\n  }\n}\n';
@@ -194,7 +196,10 @@ test('unparseable settings.json: the install is refused, the JSON to add is prin
 	assert.match(r.stderr, /^\.claude\/settings\.json: NOT edited \(it is not strict JSON \(.*\)\)\. Add: `hooks\.PreToolUse` \+=/m);
 	assert.match(r.stderr, /did not touch it and wrote nothing/);
 	const entries = [...r.stderr.matchAll(/^ {6}(\{.*\})[,]?$/gm)].map((m) => JSON.parse(m[1]));
-	assert.deepEqual(entries.map((g) => g.hooks[0].command), [OWED, GUARD]);
+	assert.deepEqual(
+		entries.map((g) => g.hooks[0].command),
+		[OWED, GUARD],
+	);
 	assert.equal(read(dir, '.claude/settings.json'), bad);
 	assert.equal(git(dir, 'status', '--porcelain'), '?? .claude/', 'nothing else of the install was written');
 
@@ -239,7 +244,7 @@ test('mergeSettings inserts the entries and leaves every other byte of the file 
 	assert.match(mergeSettings('[]', hooks).refusal, /top level is not an object/);
 });
 
-test('host where bd wrote .claude/settings.json: bd\'s entries survive byte-for-byte and ours are added once', { skip: bdSkip() }, () => {
+test("host where bd wrote .claude/settings.json: bd's entries survive byte-for-byte and ours are added once", { skip: bdSkip() }, () => {
 	const dir = bdHost();
 	const bdText = read(dir, '.claude/settings.json');
 	assert.match(bdText, /"bd prime --hook-json"/, 'bd init wrote its SessionStart hook');
@@ -271,7 +276,7 @@ test('host where bd wrote .claude/settings.json: bd\'s entries survive byte-for-
 
 // With the beads Claude plugin enabled in ~/.claude/settings.json (the one key the
 // developer's home carries), bd 1.3.4 writes `{"hooks": {}}`: no SessionStart entry.
-test('host where the beads plugin is enabled and bd wrote an empty hooks object: init adds ours once, bd\'s file is otherwise intact, a second init changes nothing', { skip: bdSkip() }, (t) => {
+test("host where the beads plugin is enabled and bd wrote an empty hooks object: init adds ours once, bd's file is otherwise intact, a second init changes nothing", { skip: bdSkip() }, (t) => {
 	const plugin = mkdtempSync(join(tmpdir(), 'rg-ai-plugin-home-'));
 	t.after(() => rmSync(plugin, { recursive: true, force: true }));
 	mkdirSync(join(plugin, '.claude'));
@@ -352,7 +357,8 @@ test('block-owed-verification, run as registered: the installed CLAUDE.md does n
 // ------------------------------------------------------- resolveSections ---
 
 test('resolveSections: a block inside another of a different name is resolved too', () => {
-	const text = 'a\n<!-- repo-gates:lanes -->\nL\n<!-- repo-gates:board -->\nB\n<!-- /repo-gates:board -->\n<!-- repo-gates:no-board -->\nN\n<!-- /repo-gates:no-board -->\n<!-- /repo-gates:lanes -->\nz\n';
+	const text =
+		'a\n<!-- repo-gates:lanes -->\nL\n<!-- repo-gates:board -->\nB\n<!-- /repo-gates:board -->\n<!-- repo-gates:no-board -->\nN\n<!-- /repo-gates:no-board -->\n<!-- /repo-gates:lanes -->\nz\n';
 	assert.equal(resolveSections(text, { lanes: true, board: false }), 'a\nL\nN\nz\n');
 	assert.equal(resolveSections(text, { lanes: true, board: true }), 'a\nL\nB\nz\n');
 	assert.equal(resolveSections(text, { lanes: false, board: true }), 'a\nz\n');

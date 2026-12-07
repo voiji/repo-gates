@@ -85,7 +85,10 @@ function lint(dir) {
 }
 /** The diagnostics in the files the installer wrote: every report line that is not the host's own src/. */
 const inInstalled = (by) => Object.entries(by).filter(([f]) => !f.startsWith('src/'));
-const count = (by, under) => Object.entries(by).filter(([f]) => f.startsWith(under)).reduce((n, [, c]) => n + c, 0);
+const count = (by, under) =>
+	Object.entries(by)
+		.filter(([f]) => f.startsWith(under))
+		.reduce((n, [, c]) => n + c, 0);
 
 /** The lines the report prints for one host file: the first line and the entry lines that follow it. */
 function hostLine(out, file) {
@@ -120,38 +123,46 @@ const payloadUnder = (dir) =>
 
 const opts = { skip: OX.skip };
 
-test('nested config, row 1: tests/.oxlintrc.json in strict JSON gets the entry relative to tests/, every other byte stays, the root edit is the one it was, and the real oxlint stops flagging the installed test', opts, () => {
-	const dir = host({ 'tests/.oxlintrc.json': NESTED });
-	const out = run(dir, 'init', '--with-drift');
-	const after = read(dir, 'tests/.oxlintrc.json');
+test(
+	'nested config, row 1: tests/.oxlintrc.json in strict JSON gets the entry relative to tests/, every other byte stays, the root edit is the one it was, and the real oxlint stops flagging the installed test',
+	opts,
+	() => {
+		const dir = host({ 'tests/.oxlintrc.json': NESTED });
+		const out = run(dir, 'init', '--with-drift');
+		const after = read(dir, 'tests/.oxlintrc.json');
 
-	const block = hostLine(out, 'tests/.oxlintrc.json');
-	assert.match(block ?? '', /^ {4}tests\/\.oxlintrc\.json: added `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/, `the nested config has its own host files line:\n${out}`);
-	assert.deepEqual(entriesIn(block), payloadUnder('tests'), 'every installer path below tests/, relative to tests/, not to the root');
-	assert.equal(insertion(NESTED, after), `,\n  "ignorePatterns": [\n    ${payloadUnder('tests').map(q).join(',\n    ')}\n  ]`, 'only the new key is the installer\'s');
-	assert.deepEqual(JSON.parse(after).ignorePatterns, payloadUnder('tests'));
+		const block = hostLine(out, 'tests/.oxlintrc.json');
+		assert.match(block ?? '', /^ {4}tests\/\.oxlintrc\.json: added `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/, `the nested config has its own host files line:\n${out}`);
+		assert.deepEqual(entriesIn(block), payloadUnder('tests'), 'every installer path below tests/, relative to tests/, not to the root');
+		assert.equal(insertion(NESTED, after), `,\n  "ignorePatterns": [\n    ${payloadUnder('tests').map(q).join(',\n    ')}\n  ]`, "only the new key is the installer's");
+		assert.deepEqual(JSON.parse(after).ignorePatterns, payloadUnder('tests'));
 
-	// The root's own line is what it is for a host without the nested config.
-	const bare = host({});
-	const bareOut = run(bare, 'init', '--with-drift');
-	assert.equal(hostLine(out, '.oxlintrc.json'), hostLine(bareOut, '.oxlintrc.json'), 'the root config line does not change');
-	assert.equal(read(dir, '.oxlintrc.json'), read(bare, '.oxlintrc.json'), 'nor do its bytes');
+		// The root's own line is what it is for a host without the nested config.
+		const bare = host({});
+		const bareOut = run(bare, 'init', '--with-drift');
+		assert.equal(hostLine(out, '.oxlintrc.json'), hostLine(bareOut, '.oxlintrc.json'), 'the root config line does not change');
+		assert.equal(read(dir, '.oxlintrc.json'), read(bare, '.oxlintrc.json'), 'nor do its bytes');
 
-	// oxlint: with the nested config as it was, the installed test is linted (the root entry does not reach it).
-	const edited = after;
-	writeFileSync(join(dir, 'tests/.oxlintrc.json'), NESTED);
-	const before = lint(dir);
-	assert.ok(count(before, 'tests/') > 0, `baseline: the nested config defeats the root's entry: ${q(before)}`);
-	writeFileSync(join(dir, 'tests/.oxlintrc.json'), edited);
-	assert.deepEqual(inInstalled(lint(dir)), [], 'with the entry, nothing the installer wrote is linted');
-});
+		// oxlint: with the nested config as it was, the installed test is linted (the root entry does not reach it).
+		const edited = after;
+		writeFileSync(join(dir, 'tests/.oxlintrc.json'), NESTED);
+		const before = lint(dir);
+		assert.ok(count(before, 'tests/') > 0, `baseline: the nested config defeats the root's entry: ${q(before)}`);
+		writeFileSync(join(dir, 'tests/.oxlintrc.json'), edited);
+		assert.deepEqual(inInstalled(lint(dir)), [], 'with the entry, nothing the installer wrote is linted');
+	},
+);
 
 test('nested config, row 2: a nested .oxlintrc.jsonc with a comment is a note that leaves every byte; following the note makes the real oxlint stop flagging the installed test', opts, () => {
 	const text = `{\n  // mine\n  ${NOISY}\n}\n`;
 	const dir = host({ 'tests/.oxlintrc.jsonc': text });
 	const out = run(dir, 'init', '--with-drift');
 	const block = hostLine(out, 'tests/.oxlintrc.jsonc');
-	assert.match(block ?? '', /^ {4}tests\/\.oxlintrc\.jsonc: NOT edited \(tests\/\.oxlintrc\.jsonc is JSONC, which repo-gates does not rewrite\)\. Add: `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/, out);
+	assert.match(
+		block ?? '',
+		/^ {4}tests\/\.oxlintrc\.jsonc: NOT edited \(tests\/\.oxlintrc\.jsonc is JSONC, which repo-gates does not rewrite\)\. Add: `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/,
+		out,
+	);
 	assert.deepEqual(entriesIn(block), payloadUnder('tests'));
 	assert.equal(read(dir, 'tests/.oxlintrc.jsonc'), text, 'a note writes nothing');
 	assert.ok(count(lint(dir), 'tests/') > 0, 'baseline: the nested config defeats the root entry');
@@ -179,11 +190,20 @@ test('nested config, row 3: a nested config in scripts/lib/ gets the entries rel
 });
 
 test('nested config, row 4: a nested config in a directory that holds no installed file is never read or written, and prints no line', opts, () => {
-	const files = { 'src/.oxlintrc.json': NESTED, 'scripts/vendor/.oxlintrc.json': NESTED, 'docs/.oxlintrc.jsonc': `{ // mine\n}\n`, [['tools', 'other', 'oxlint.config.mjs'].join('/')]: 'export default {};\n' };
+	const files = {
+		'src/.oxlintrc.json': NESTED,
+		'scripts/vendor/.oxlintrc.json': NESTED,
+		'docs/.oxlintrc.jsonc': `{ // mine\n}\n`,
+		[['tools', 'other', 'oxlint.config.mjs'].join('/')]: 'export default {};\n',
+	};
 	const dir = host(files);
 	const out = run(dir, 'init', '--with-drift');
 	for (const [rel, text] of Object.entries(files)) assert.equal(read(dir, rel), text, `${rel} keeps every byte`);
-	assert.deepEqual(hostFiles(out).filter((f) => f !== '.oxlintrc.json' && !/^(package|tsconfig)\.json$/.test(f)), [], `no line for them:\n${out}`);
+	assert.deepEqual(
+		hostFiles(out).filter((f) => f !== '.oxlintrc.json' && !/^(package|tsconfig)\.json$/.test(f)),
+		[],
+		`no line for them:\n${out}`,
+	);
 	assert.doesNotMatch(out, /src\/\.oxlintrc|vendor\/\.oxlintrc|docs\/\.oxlintrc|other\/oxlint\.config/);
 	// The installer's own writes are the only change under git: none of the four configs is among them.
 	assert.deepEqual(git(dir, 'status', '--porcelain', '--', ...Object.keys(files)), '');
@@ -204,35 +224,56 @@ test('nested config, row 5: the re-run finds the entries in the nested config an
 	const partial = host({ 'scripts/lib/.oxlintrc.json': `{\n  ${NOISY},\n  "ignorePatterns": [\n    "ratchet.mjs"\n  ]\n}\n` });
 	const out = run(partial, 'init');
 	const added = entriesIn(hostLine(out, 'scripts/lib/.oxlintrc.json'));
-	assert.deepEqual(added, payloadUnder('scripts/lib').filter((e) => e !== 'ratchet.mjs'));
+	assert.deepEqual(
+		added,
+		payloadUnder('scripts/lib').filter((e) => e !== 'ratchet.mjs'),
+	);
 	assert.deepEqual(JSON.parse(read(partial, 'scripts/lib/.oxlintrc.json')).ignorePatterns, ['ratchet.mjs', ...added]);
 });
 
-test('nested config, row 6: a nested oxlint.config.ts is code, so a note with the entries relative to its directory; following the note makes the real oxlint stop flagging the installed test', opts, () => {
-	const ts = `export default {\n  categories: { correctness: 'warn', pedantic: 'warn', style: 'warn' },\n};\n`;
-	const dir = host({ 'tests/oxlint.config.ts': ts });
-	const out = run(dir, 'init', '--with-drift');
-	assert.match(hostLine(out, 'tests/oxlint.config.ts') ?? '', /^ {4}tests\/oxlint\.config\.ts: NOT edited \(tests\/oxlint\.config\.ts is code, which repo-gates cannot read or edit\)\. Add: `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/, out);
-	assert.deepEqual(entriesIn(hostLine(out, 'tests/oxlint.config.ts')), payloadUnder('tests'));
-	assert.equal(read(dir, 'tests/oxlint.config.ts'), ts);
-	assert.ok(count(lint(dir), 'tests/') > 0, 'baseline: oxlint reads the nested code config and it defeats the root entry');
-	writeFileSync(join(dir, 'tests/oxlint.config.ts'), ts.replace('};\n', `  ignorePatterns: ${q(payloadUnder('tests'))},\n};\n`));
-	assert.deepEqual(inInstalled(lint(dir)), []);
-});
+test(
+	'nested config, row 6: a nested oxlint.config.ts is code, so a note with the entries relative to its directory; following the note makes the real oxlint stop flagging the installed test',
+	opts,
+	() => {
+		const ts = `export default {\n  categories: { correctness: 'warn', pedantic: 'warn', style: 'warn' },\n};\n`;
+		const dir = host({ 'tests/oxlint.config.ts': ts });
+		const out = run(dir, 'init', '--with-drift');
+		assert.match(
+			hostLine(out, 'tests/oxlint.config.ts') ?? '',
+			/^ {4}tests\/oxlint\.config\.ts: NOT edited \(tests\/oxlint\.config\.ts is code, which repo-gates cannot read or edit\)\. Add: `ignorePatterns` \+=\s+"drift-referents\.test\.ts"/,
+			out,
+		);
+		assert.deepEqual(entriesIn(hostLine(out, 'tests/oxlint.config.ts')), payloadUnder('tests'));
+		assert.equal(read(dir, 'tests/oxlint.config.ts'), ts);
+		assert.ok(count(lint(dir), 'tests/') > 0, 'baseline: oxlint reads the nested code config and it defeats the root entry');
+		writeFileSync(join(dir, 'tests/oxlint.config.ts'), ts.replace('};\n', `  ignorePatterns: ${q(payloadUnder('tests'))},\n};\n`));
+		assert.deepEqual(inInstalled(lint(dir)), []);
+	},
+);
 
-test('nested config, row 7: a config in scripts/ and another in scripts/lib/ each get the entries of the files it governs, relative to itself; the closest config governs, so the outer one is not asked for lib/ entries', opts, () => {
-	const dir = host({ 'scripts/.oxlintrc.json': NESTED, 'scripts/lib/.oxlintrc.json': NESTED });
-	const out = run(dir, 'init');
-	const outer = entriesIn(hostLine(out, 'scripts/.oxlintrc.json'));
-	const inner = entriesIn(hostLine(out, 'scripts/lib/.oxlintrc.json'));
-	assert.deepEqual(inner, payloadUnder('scripts/lib'));
-	assert.ok(outer.length > 5 && outer.every((e) => !e.startsWith('lib/') && !e.startsWith('scripts/')), `outer: ${outer}`);
-	assert.deepEqual(outer, payloadUnder('scripts').filter((e) => !e.startsWith('lib/')));
-	assert.deepEqual(inInstalled(lint(dir)), [], 'the real oxlint reads both');
-});
+test(
+	'nested config, row 7: a config in scripts/ and another in scripts/lib/ each get the entries of the files it governs, relative to itself; the closest config governs, so the outer one is not asked for lib/ entries',
+	opts,
+	() => {
+		const dir = host({ 'scripts/.oxlintrc.json': NESTED, 'scripts/lib/.oxlintrc.json': NESTED });
+		const out = run(dir, 'init');
+		const outer = entriesIn(hostLine(out, 'scripts/.oxlintrc.json'));
+		const inner = entriesIn(hostLine(out, 'scripts/lib/.oxlintrc.json'));
+		assert.deepEqual(inner, payloadUnder('scripts/lib'));
+		assert.ok(outer.length > 5 && outer.every((e) => !e.startsWith('lib/') && !e.startsWith('scripts/')), `outer: ${outer}`);
+		assert.deepEqual(
+			outer,
+			payloadUnder('scripts').filter((e) => !e.startsWith('lib/')),
+		);
+		assert.deepEqual(inInstalled(lint(dir)), [], 'the real oxlint reads both');
+	},
+);
 
 test('nested config, row 8: a nested config above the plugin directory gets the plugin entry relative to itself; --dry-run says WOULD add and writes nothing', opts, () => {
-	for (const [rel, entry] of [['tools/oxlint/.oxlintrc.json', 'anti-slop/**'], ['tools/.oxlintrc.json', 'oxlint/anti-slop/**']]) {
+	for (const [rel, entry] of [
+		['tools/oxlint/.oxlintrc.json', 'anti-slop/**'],
+		['tools/.oxlintrc.json', 'oxlint/anti-slop/**'],
+	]) {
 		const dir = host({ [rel]: NESTED });
 		const dry = run(dir, 'init', '--dry-run');
 		assert.match(hostLine(dry, rel) ?? '', new RegExp(`^ {4}${rel.replace(/[./]/g, '\\$&')}: WOULD add \`ignorePatterns\` \\+= ${q(entry).replace(/[*/]/g, '\\$&')}$`), dry);

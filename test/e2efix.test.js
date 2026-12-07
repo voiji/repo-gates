@@ -25,7 +25,7 @@ const BASH = existsSync('/bin/bash') ? '/bin/bash' : 'bash';
 const SCRIPT = join(ROOT, 'payload/scripts/e2e-integrity.sh');
 const PW_HOME = join(ROOT, 'node_modules');
 const HAS_PW = existsSync(join(PW_HOME, 'playwright-core/package.json')) && existsSync(join(PW_HOME, '@playwright/test/package.json'));
-const NO_PW = !HAS_PW && 'needs this checkout\'s @playwright/test (npm ci)';
+const NO_PW = !HAS_PW && "needs this checkout's @playwright/test (npm ci)";
 
 /** A spec Playwright lists: one test. */
 const SPEC = "import { test } from '@playwright/test';\ntest('t', () => {});\n";
@@ -322,7 +322,10 @@ test('a sibling owning the ignored spec (and a setup file) is OK; one reaching a
 	sibling("['**/a.spec.ts', '**/b.spec.ts']");
 	const both = run(dir);
 	assert.equal(both.status, 1, both.out);
-	assert.match(both.out, /playwright\.slow\.config\.ts lists specs that playwright\.config\.ts does NOT\ntestIgnore, so they would run in BOTH the main sweep and this config:\n {2}tests\/e2e\/a\.spec\.ts\n/);
+	assert.match(
+		both.out,
+		/playwright\.slow\.config\.ts lists specs that playwright\.config\.ts does NOT\ntestIgnore, so they would run in BOTH the main sweep and this config:\n {2}tests\/e2e\/a\.spec\.ts\n/,
+	);
 	sibling("'**/*.setup.ts'");
 	const none = run(dir);
 	assert.equal(none.status, 1, none.out);
@@ -366,7 +369,7 @@ test('a sibling with its own testDir does not join the set the main listing is h
 // config's own directory a spec dropped only by .gitignore is ambiguous unless
 // Playwright lists one: the gate fails closed and names E2E_SPEC_GLOB.
 const AMBIGUOUS = /e2e discovery is BROKEN — these spec files are dropped only by \.gitignore[\s\S]*E2E_SPEC_GLOB/;
-test('.gitignore with testDir \'.\': an emptied ignored spec is BROKEN as ambiguous; a listed one, or none, is OK', { skip: NO_PW }, () => {
+test(".gitignore with testDir '.': an emptied ignored spec is BROKEN as ambiguous; a listed one, or none, is OK", { skip: NO_PW }, () => {
 	const dot = config("export default defineConfig({ testDir: '.' });");
 	const files = { 'playwright.config.ts': dot, 'e2e/a.spec.ts': SPEC, '.gitignore': 'node_modules\nignored.spec.ts\n' };
 	// Another real host's shape: testDir '.', nothing gitignored that looks like a spec.
@@ -432,7 +435,7 @@ test('a report from another Playwright version than the installed playwright-cor
 	assert.match(r.out, /the report came from Playwright 1\.62\.0, but the playwright-core installed at [^\n]* is 1\.63\.0/);
 });
 
-test('a listed file the gate\'s walk does not produce is BROKEN, never a quiet pass', { skip: NO_PW }, () => {
+test("a listed file the gate's walk does not produce is BROKEN, never a quiet pass", { skip: NO_PW }, () => {
 	// A symlinked spec inside the testDir: Playwright 1.63.0 skips it, so a report listing it
 	// comes from a discovery the gate's copy does not match.
 	const dir = faked({ 'playwright.config.ts': '', 'e2e/a.spec.ts': SPEC, 'other/b.spec.ts': SPEC }, fakedConfig('1.63.0', [{ file: 'a.spec.ts' }, { file: 'b.spec.ts' }]));
@@ -450,7 +453,7 @@ test('no config but E2E_SPEC_GLOB: Playwright runs with its defaults, and an emp
 	missing(run(scratch({ ...files, 'tests/b.spec.ts': EMPTY }), env), 'tests/b.spec.ts');
 });
 
-test('a nested config with Playwright installed beside it: Playwright and its matcher are found from the config\'s directory', { skip: NO_PW }, () => {
+test("a nested config with Playwright installed beside it: Playwright and its matcher are found from the config's directory", { skip: NO_PW }, () => {
 	const files = {
 		'apps/web/playwright.config.ts': config("export default defineConfig({ testDir: './e2e', testMatch: '**/*.spec.ts' });"),
 		'apps/web/e2e/a.spec.ts': SPEC,

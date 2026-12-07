@@ -18,18 +18,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as oracle from './ts6-oracle.mjs';
-import {
-	blankOutsideScripts,
-	bodyText,
-	declarationsOf,
-	inComment,
-	isFunctionOrClass,
-	leadingTriviaStart,
-	lineOf,
-	parseText,
-	SCANNED,
-	startOf,
-} from '../../payload/scripts/lib/ts-decls.mjs';
+import { blankOutsideScripts, bodyText, declarationsOf, inComment, isFunctionOrClass, leadingTriviaStart, lineOf, parseText, SCANNED, startOf } from '../../payload/scripts/lib/ts-decls.mjs';
 
 const NOT_OURS = /^(?:reference|vendor|third_party)\//;
 
@@ -103,7 +92,11 @@ export function compareText(rel, raw, { tamper = (b) => b } = {}) {
 		}
 		const before = outcome(o, m.index);
 		const after = outcome(c, m.index);
-		diffs.push(before === after ? { kind: 'info: @mirrors, comment verdict differs, outcome same', detail: `${where} (${after})` } : { kind: 'mirrors outcome', detail: `${where}: old ${before}, new ${after}` });
+		diffs.push(
+			before === after
+				? { kind: 'info: @mirrors, comment verdict differs, outcome same', detail: `${where} (${after})` }
+				: { kind: 'mirrors outcome', detail: `${where}: old ${before}, new ${after}` },
+		);
 	}
 	return diffs;
 }

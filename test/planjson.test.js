@@ -123,7 +123,12 @@ test('shape: schema 3 and every required key, on a bare host', () => {
 	for (const v of Object.values(json.detected)) assert.ok(['boolean', 'string', 'object'].includes(typeof v));
 
 	assert.deepEqual(Object.keys(json.layers), ['lanes', 'board', 'ai', 'drift']);
-	for (const [name, flag] of [['lanes', '--with-lanes'], ['board', '--with-board'], ['ai', '--with-ai'], ['drift', '--with-drift']]) {
+	for (const [name, flag] of [
+		['lanes', '--with-lanes'],
+		['board', '--with-board'],
+		['ai', '--with-ai'],
+		['drift', '--with-drift'],
+	]) {
 		const l = json.layers[name];
 		assert.equal(l.flag, flag);
 		assert.equal(l.on, false, `${name} is off with no flag`);
@@ -194,7 +199,10 @@ test('shape: --with-drift on a host without vitest and with typescript but no le
 	const m = json.missingPackages.find((x) => x.part === 'drift' && x.packages.includes('vitest'));
 	assert.equal(m.command, 'npm i -D vitest');
 	// lefthook is a dependency here: no hooks entry.
-	assert.equal(json.missingPackages.find((x) => x.part === 'hooks'), undefined);
+	assert.equal(
+		json.missingPackages.find((x) => x.part === 'hooks'),
+		undefined,
+	);
 });
 
 test('shape: --with-drift without the oxc-parser package names it, exact, with the gates it leaves out', () => {
@@ -212,7 +220,16 @@ test('the package manager names its lockfile, exec prefix and run prefix', () =>
 	git(dir, 'add', '-A');
 	git(dir, 'commit', '-q', '-m', 'lock');
 	const { json } = plan(dir);
-	assert.deepEqual(json.packageManager, { name: 'pnpm', lockfile: 'pnpm-lock.yaml', exec: 'pnpm exec', run: 'pnpm run', lockfiles: ['pnpm-lock.yaml'], managers: ['pnpm'], declared: null, yarnPnp: false });
+	assert.deepEqual(json.packageManager, {
+		name: 'pnpm',
+		lockfile: 'pnpm-lock.yaml',
+		exec: 'pnpm exec',
+		run: 'pnpm run',
+		lockfiles: ['pnpm-lock.yaml'],
+		managers: ['pnpm'],
+		declared: null,
+		yarnPnp: false,
+	});
 	// pnpm needs the workspace file first or `pnpm add -D lefthook` exits 1.
 	const m = json.missingPackages.find((x) => x.part === 'hooks');
 	assert.equal(m.command, 'pnpm add -D lefthook');
@@ -248,10 +265,17 @@ for (const [shape, make] of Object.entries(SHAPES)) {
 			assert.equal(json.status, 0, json.stdout);
 			const want = reportOf(dry.stdout);
 			assert.deepEqual(json.json.gates, want.gates, `gate rows, ${flags}`);
-			assert.deepEqual(json.json.hostFiles.map((h) => h.line), want.hostFiles, `host-file lines, ${flags}`);
+			assert.deepEqual(
+				json.json.hostFiles.map((h) => h.line),
+				want.hostFiles,
+				`host-file lines, ${flags}`,
+			);
 			const layerLines = ['lanes', 'board', 'ai'].map((k) => json.json.layers[k].line);
 			assert.deepEqual(want.layers, ['core: installed', ...layerLines], `layers, ${flags}`);
-			assert.equal(json.json.source.line, dry.stdout.split('\n').find((l) => l.startsWith('source:')));
+			assert.equal(
+				json.json.source.line,
+				dry.stdout.split('\n').find((l) => l.startsWith('source:')),
+			);
 			assert.equal(json.json.packageManager.name, /manager\s+(\S+)/.exec(dry.stdout)[1]);
 			const detected = /detected\s+(.*)/.exec(dry.stdout)[1];
 			const names = detected === 'nothing' ? [] : detected.split(', ');
@@ -311,7 +335,10 @@ test('ai without the lanes parts names the lane-first-guard hook it leaves out; 
 	const without = plan(dir, ['--with-ai']).json;
 	assert.equal(without.layers.ai.on, true);
 	assert.deepEqual(without.layers.ai.partsLeftOut, ['scripts/hooks/lane-first-guard.mjs']);
-	assert.ok(without.notes.some((n) => n.includes('lane-first-guard was NOT installed')), 'the note says the same');
+	assert.ok(
+		without.notes.some((n) => n.includes('lane-first-guard was NOT installed')),
+		'the note says the same',
+	);
 	assert.deepEqual(plan(dir, ['--with-ai', '--with-lanes']).json.layers.ai.partsLeftOut, []);
 	assert.deepEqual(plan(dir).json.layers.ai.partsLeftOut, [], 'ai off: nothing is left out of it');
 });
@@ -383,14 +410,24 @@ test('pnpm ignored builds with lefthook already a dependency: a host-file note r
 	assert.match(row.entry, /lefthook: false/);
 	assert.equal(typeof row.reason, 'string');
 	assert.match(row.line, /^pnpm-workspace\.yaml: NOT edited \(/);
-	assert.deepEqual(json.missingPackages.map((m) => m.part), ['lint', 'slop-gate', 'format', 'lanes'], 'no lefthook is missing, so the workspace entry is not a missing package: the linter, formatter and Playwright rows are');
+	assert.deepEqual(
+		json.missingPackages.map((m) => m.part),
+		['lint', 'slop-gate', 'format', 'lanes'],
+		'no lefthook is missing, so the workspace entry is not a missing package: the linter, formatter and Playwright rows are',
+	);
 	// Once the file allows it, the row is gone.
 	writeFileSync(join(dir, 'pnpm-workspace.yaml'), 'allowBuilds:\n  lefthook: false\n');
-	assert.equal(plan(dir).json.hostFiles.find((h) => h.file === 'pnpm-workspace.yaml'), undefined);
+	assert.equal(
+		plan(dir).json.hostFiles.find((h) => h.file === 'pnpm-workspace.yaml'),
+		undefined,
+	);
 	// And where lefthook is not a dependency the workspace entry is `before` of the missing package, not a row.
 	const bare = host();
 	writeFileSync(join(bare, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
-	assert.equal(plan(bare).json.hostFiles.find((h) => h.file === 'pnpm-workspace.yaml'), undefined);
+	assert.equal(
+		plan(bare).json.hostFiles.find((h) => h.file === 'pnpm-workspace.yaml'),
+		undefined,
+	);
 });
 
 test('node-types: a TypeScript host without node types is told @types/node, with the files that need it', () => {
@@ -402,7 +439,10 @@ test('node-types: a TypeScript host without node types is told @types/node, with
 	assert.ok(m.files.includes('tests/helpers/temp-dir.ts'), JSON.stringify(m.files));
 	// With node types declared the entry is gone.
 	const typed = host({ pkg: { devDependencies: { typescript: '5.9.3', vitest: '5.0.0', lefthook: '2.1.12', '@types/node': '26.5.0' } } });
-	assert.equal(plan(typed).json.missingPackages.find((x) => x.part === 'node-types'), undefined);
+	assert.equal(
+		plan(typed).json.missingPackages.find((x) => x.part === 'node-types'),
+		undefined,
+	);
 });
 
 test('every refusal code answers in JSON with exit 1 and NOTHING on stderr, and git keeps its own stderr line without --plan-json', () => {
@@ -445,7 +485,10 @@ test('every refusal code answers in JSON with exit 1 and NOTHING on stderr, and 
 // ---- the linter and formatter offered to a host without one (lib/plan.js lintFormatRows; owner ruling 2026-12-06) ----
 
 test('a host with no linter is offered oxlint (and the anti-slop package after it), a host with no formatter oxfmt; each row on its own', () => {
-	const ids = (pkg) => plan(host({ pkg: { devDependencies: pkg } })).json.missingPackages.map((m) => m.id).filter((id) => ['oxlint', '@oxlint/plugins', 'oxfmt'].includes(id));
+	const ids = (pkg) =>
+		plan(host({ pkg: { devDependencies: pkg } }))
+			.json.missingPackages.map((m) => m.id)
+			.filter((id) => ['oxlint', '@oxlint/plugins', 'oxfmt'].includes(id));
 	assert.deepEqual(ids({}), ['oxlint', '@oxlint/plugins', 'oxfmt'], 'nothing lints or formats: both offered');
 	assert.deepEqual(ids({ prettier: '3.10.1' }), ['oxlint', '@oxlint/plugins'], 'prettier formats: only the linter');
 	assert.deepEqual(ids({ '@biomejs/biome': '2.5.12' }), [], 'biome lints and formats');
@@ -453,8 +496,14 @@ test('a host with no linter is offered oxlint (and the anti-slop package after i
 	assert.deepEqual(ids({ eslint: '9.0.0' }), [], 'eslint: no linter row, and no oxfmt row');
 	// oxlint already there: the existing exact-version @oxlint/plugins row (lib/oxlint.js), not the `after` one.
 	const ox = plan(host({ pkg: { devDependencies: { oxlint: '1.82.0' } } })).json.missingPackages;
-	assert.deepEqual(ox.filter((m) => m.packages[0] === '@oxlint/plugins').map((m) => [m.command, m.after]), [['npm i -D --save-exact @oxlint/plugins@1.82.0', undefined]]);
-	assert.equal(ox.find((m) => m.id === 'oxlint'), undefined);
+	assert.deepEqual(
+		ox.filter((m) => m.packages[0] === '@oxlint/plugins').map((m) => [m.command, m.after]),
+		[['npm i -D --save-exact @oxlint/plugins@1.82.0', undefined]],
+	);
+	assert.equal(
+		ox.find((m) => m.id === 'oxlint'),
+		undefined,
+	);
 });
 
 test('the oxlint and oxfmt rows: the command, what they bring back, the fix pass; the plugin row waits for oxlint', () => {
@@ -462,15 +511,26 @@ test('the oxlint and oxfmt rows: the command, what they bring back, the fix pass
 	const by = (id) => rows.find((m) => m.id === id);
 	assert.deepEqual(
 		{ ...by('oxlint') },
-		{ id: 'oxlint', part: 'lint', packages: ['oxlint'], command: 'npm i -D oxlint', leaves: ['the oxlint gate', 'the pre-commit oxlint fixer', 'the pre-merge-commit lint job'], fix: 'npx oxlint --fix', layers: [] },
+		{
+			id: 'oxlint',
+			part: 'lint',
+			packages: ['oxlint'],
+			command: 'npm i -D oxlint',
+			leaves: ['the oxlint gate', 'the pre-commit oxlint fixer', 'the pre-merge-commit lint job'],
+			fix: 'npx oxlint --fix',
+			layers: [],
+		},
 	);
 	assert.deepEqual(by('oxfmt').fix, 'npx oxfmt --write .');
 	assert.deepEqual(by('oxfmt').layers, []);
-	assert.equal(by('@oxlint/plugins').command, null, 'its version must equal oxlint\'s, unknown before oxlint is installed');
+	assert.equal(by('@oxlint/plugins').command, null, "its version must equal oxlint's, unknown before oxlint is installed");
 	assert.equal(by('@oxlint/plugins').after, 'oxlint');
 	// Inferred mode installs nothing: every one of them is `skip` there.
 	const inferred = plan(host()).json.inferred.packages.filter((p) => ['oxlint', '@oxlint/plugins', 'oxfmt'].includes(p.id));
-	assert.deepEqual(inferred.map((p) => p.answer), ['skip', 'skip', 'skip']);
+	assert.deepEqual(
+		inferred.map((p) => p.answer),
+		['skip', 'skip', 'skip'],
+	);
 });
 
 test('every missing-package row names the layers that bring it ([] for core), so one plan with every layer on can be asked at once', () => {

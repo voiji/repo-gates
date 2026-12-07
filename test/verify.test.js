@@ -35,8 +35,7 @@ after(() => {
 
 const GATES = 'scripts/gates.sh';
 const CI_SKIPS = 'scripts/check-ci-skips.mjs';
-const addGate = (name, cmd) => (s) =>
-	s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
+const addGate = (name, cmd) => (s) => s.replace(/^NAMES=\(/m, `NAMES=(${name} `).replace(/^CMDS=\(\n/m, `CMDS=(\n\t"${cmd}"\n`);
 const edit = (dir, rel, fn) => write(dir, rel, fn(readFileSync(join(dir, rel), 'utf8')));
 
 /** A repo with the gate set installed and committed, then `scripts` merged into package.json. */
@@ -82,10 +81,7 @@ test('verify-benchmarks listed in NOT_A_VERIFIER: green', () => {
 	assert.equal(ciSkips(dir).code, 1);
 	edit(dir, CI_SKIPS, (s) => {
 		assert.match(s, /const NOT_A_VERIFIER = \{\};/);
-		return s.replace(
-			'const NOT_A_VERIFIER = {};',
-			"const NOT_A_VERIFIER = { 'verify-benchmarks': 'a one-off a human runs before a release' };",
-		);
+		return s.replace('const NOT_A_VERIFIER = {};', "const NOT_A_VERIFIER = { 'verify-benchmarks': 'a one-off a human runs before a release' };");
 	});
 	const green = ciSkips(dir);
 	assert.equal(green.code, 0, green.out);
@@ -108,9 +104,7 @@ test('scripts/verify-lock.ts, called by no script: red; gated, green; listed in 
 	assert.equal(red.out.match(RED_FILE)?.[1], 'verify-lock.ts', red.out);
 
 	const listed = installed({}, { 'scripts/verify-lock.ts': 'export {};\n' });
-	edit(listed, CI_SKIPS, (s) =>
-		s.replace("const NOT_A_GATE_SCRIPT = {\n", "const NOT_A_GATE_SCRIPT = {\n\t'verify-lock.ts': 'run by hand',\n"),
-	);
+	edit(listed, CI_SKIPS, (s) => s.replace('const NOT_A_GATE_SCRIPT = {\n', "const NOT_A_GATE_SCRIPT = {\n\t'verify-lock.ts': 'run by hand',\n"));
 	assert.equal(ciSkips(listed).code, 0);
 
 	edit(dir, GATES, addGate('verify-lock', 'bun run scripts/verify-lock.ts'));

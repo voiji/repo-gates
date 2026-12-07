@@ -48,11 +48,7 @@ function nameOf(node) {
 	return null;
 }
 
-const paramOf = (p, sf) =>
-	(p.dotDotDotToken ? '...' : '') +
-	print(p.name, sf) +
-	(p.questionToken ? '?' : '') +
-	(p.initializer ? `=${print(p.initializer, sf)}` : '');
+const paramOf = (p, sf) => (p.dotDotDotToken ? '...' : '') + print(p.name, sf) + (p.questionToken ? '?' : '') + (p.initializer ? `=${print(p.initializer, sf)}` : '');
 
 function bodyOf(node, sf) {
 	const fn = ts.isVariableDeclaration(node) ? node.initializer : node;
@@ -78,12 +74,7 @@ function isSubject(node) {
 
 /** check-mirrors.mjs's `triviaStart`. */
 function triviaStart(node) {
-	if (
-		ts.isVariableDeclaration(node) &&
-		node.parent?.declarations?.length === 1 &&
-		node.parent.parent &&
-		ts.isVariableStatement(node.parent.parent)
-	) {
+	if (ts.isVariableDeclaration(node) && node.parent?.declarations?.length === 1 && node.parent.parent && ts.isVariableStatement(node.parent.parent)) {
 		return node.parent.parent.pos;
 	}
 	return node.pos;
@@ -175,12 +166,7 @@ function localTargetKey(node, local) {
 function projectLocalNames(sf) {
 	const local = new Set();
 	const visit = (node) => {
-		if (
-			ts.isInterfaceDeclaration(node) ||
-			ts.isTypeAliasDeclaration(node) ||
-			ts.isClassDeclaration(node) ||
-			ts.isEnumDeclaration(node)
-		) {
+		if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isClassDeclaration(node) || ts.isEnumDeclaration(node)) {
 			if (node.name) local.add(node.name.text);
 		}
 		const imported = importTypeName(node);
@@ -206,11 +192,7 @@ export function laundering(rel, text) {
 	const local = projectLocalNames(sf);
 	const chains = [];
 	const visit = (node) => {
-		if (
-			ts.isAsExpression(node) &&
-			ts.isAsExpression(node.expression) &&
-			node.expression.type.kind === ts.SyntaxKind.UnknownKeyword
-		) {
+		if (ts.isAsExpression(node) && ts.isAsExpression(node.expression) && node.expression.type.kind === ts.SyntaxKind.UnknownKeyword) {
 			chains.push({
 				line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
 				key: localTargetKey(node.type, local),

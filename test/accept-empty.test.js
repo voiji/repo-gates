@@ -20,8 +20,7 @@ import { borrow } from './lib/borrow.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { dir: MODULES, skip: SKIP } = borrow(['oxc-parser/package.json']);
-const git = (cwd, ...a) =>
-	execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...a], { cwd, encoding: 'utf8' });
+const git = (cwd, ...a) => execFileSync('git', ['-c', 'core.hooksPath=/dev/null', ...a], { cwd, encoding: 'utf8' });
 
 function host(files) {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-empty-'));

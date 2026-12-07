@@ -44,7 +44,6 @@ const commitAll = (cwd, msg) => {
 	git(cwd, 'commit', '-q', '-m', msg);
 };
 
-
 /** PATH with every directory that holds a `bd` taken out. */
 const pathWithoutBd = () =>
 	(process.env.PATH ?? '')
@@ -95,8 +94,7 @@ function boardRow(dir, condition) {
 	const out = bd(dir, 'create', '--title', 'row', '--labels', 'board', '--metadata', meta, '--json');
 	return JSON.parse(out).id;
 }
-const setCondition = (dir, id, condition) =>
-	bd(dir, 'update', id, '--metadata', JSON.stringify({ 'board.condition': condition }));
+const setCondition = (dir, id, condition) => bd(dir, 'update', id, '--metadata', JSON.stringify({ 'board.condition': condition }));
 /** Sync the snapshot from bd and commit it, as the main branch does. */
 function sync(dir, msg = 'board sync') {
 	const w = node(dir, 'scripts/board-sync.mjs', '--write');
@@ -327,7 +325,7 @@ test('parked-items self-check: an evaluator without --full-history is BROKEN, no
 	assert.equal(node(dir, 'scripts/check-parked-items.mjs').status, 0);
 });
 
-test('board layer on a host whose core.hooksPath bd owns: bd\'s hooks are left byte-for-byte and the board gates run green', { skip: bdSkip() }, () => {
+test("board layer on a host whose core.hooksPath bd owns: bd's hooks are left byte-for-byte and the board gates run green", { skip: bdSkip() }, () => {
 	const dir = bdRepo();
 	bd(dir, 'hooks', 'install', '--beads');
 	assert.match(git(dir, 'config', '--get', 'core.hooksPath'), /\.beads\/hooks$/, 'bd owns the hooks path');

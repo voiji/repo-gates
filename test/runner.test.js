@@ -53,7 +53,11 @@ test('B1: a bun host gets plain bunx in every derived command, never `bunx --bun
 	});
 	const out = install(dir, '--all');
 	const hits = walk(dir).filter((f) => /bunx --bun|\bbun --bun\b/.test(readFileSync(f, 'utf8')));
-	assert.deepEqual(hits.map((f) => f.slice(dir.length)), [], 'no installed file may force the Bun runtime');
+	assert.deepEqual(
+		hits.map((f) => f.slice(dir.length)),
+		[],
+		'no installed file may force the Bun runtime',
+	);
 	assert.doesNotMatch(out, /--bun/);
 	assert.match(read(dir, 'scripts/gates.sh'), /"bunx biome check"/);
 	assert.match(read(dir, 'lefthook.yml'), /run: bunx vitest run --config tests\/drift-referents\.vitest\.config\.ts --silent/);
@@ -88,7 +92,25 @@ const tsHost = (devDependencies, installed = {}) => {
 };
 
 test('B3: the largest major a typescript range can resolve to', () => {
-	const rows = { '^5.9.3': 5, '~6.0': 6, '<7': 6, '>=5 <7': 6, '5.x': 5, '5.0 - 6.9': 6, '^5 || ^6': 6, '^7': 7, '7.0.2': 7, '^5 || ^7': 7, latest: Infinity, '*': Infinity, '>=5': Infinity, next: Infinity, '': Infinity, 'npm:typescript@7': 7, 'npm:@typescript/typescript6': 6 };
+	const rows = {
+		'^5.9.3': 5,
+		'~6.0': 6,
+		'<7': 6,
+		'>=5 <7': 6,
+		'5.x': 5,
+		'5.0 - 6.9': 6,
+		'^5 || ^6': 6,
+		'^7': 7,
+		'7.0.2': 7,
+		'^5 || ^7': 7,
+		latest: Infinity,
+		'*': Infinity,
+		'>=5': Infinity,
+		next: Infinity,
+		'': Infinity,
+		'npm:typescript@7': 7,
+		'npm:@typescript/typescript6': 6,
+	};
 	for (const [range, want] of Object.entries(rows)) assert.equal(maxMajorOf(range), want, range);
 });
 
@@ -123,14 +145,22 @@ test('B3: ts-decls is measured against the oxc-parser version repo-gates pins', 
 	assert.match(PIN, /^\d+\.\d+\.\d+$/, 'an exact version, not a range');
 });
 
-test('B3: the Node floor of the parser gates is oxc-parser\'s own engines range, and a Node outside it gets one note', async () => {
+test("B3: the Node floor of the parser gates is oxc-parser's own engines range, and a Node outside it gets one note", async () => {
 	const { OXC_PARSER_NODE, nodeIn, parserNodeFor, parserNodeNote } = await import('../lib/plan.js');
 	const { dir, skip } = borrow(['oxc-parser/package.json']);
 	if (!skip) assert.equal(OXC_PARSER_NODE, JSON.parse(read(dir, 'oxc-parser/package.json')).engines.node);
 	// An empty directory pins no Node, so the installer's Node (passed in) decides.
 	const bare = mkdtempSync(join(tmpdir(), 'rg-nopin-'));
 	const note = (v) => parserNodeNote(parserNodeFor(bare, {}, v));
-	for (const [v, inRange] of [['18.20.4', false], ['20.18.9', false], ['20.19.0', true], ['21.7.0', false], ['22.11.0', false], ['22.12.0', true], ['24.22.1', true]]) {
+	for (const [v, inRange] of [
+		['18.20.4', false],
+		['20.18.9', false],
+		['20.19.0', true],
+		['21.7.0', false],
+		['22.11.0', false],
+		['22.12.0', true],
+		['24.22.1', true],
+	]) {
 		assert.equal(nodeIn(OXC_PARSER_NODE, v), inRange, v);
 		assert.equal(note(v) === null, inRange, v);
 	}
@@ -182,7 +212,11 @@ test('B3: a re-run without oxc-parser keeps the rows of the parser gates an earl
 	git(dir, 'commit', '-qam', 'drop the parser and one gate');
 	const out = install(dir, '--with-drift', '--force');
 	const names = gateNames(dir);
-	assert.deepEqual(THREE.filter((g) => names.includes(g)), ['mirrors', 'test-clones'], names.join(' '));
+	assert.deepEqual(
+		THREE.filter((g) => names.includes(g)),
+		['mirrors', 'test-clones'],
+		names.join(' '),
+	);
 	assert.match(out, /mirrors \/ test-clones: kept from an earlier install, with their gate rows/);
 	assert.match(out, /type-laundering were NOT installed: they parse with/);
 	const r = spawnSync(process.execPath, ['scripts/check-ci-skips.mjs'], { cwd: dir, encoding: 'utf8' });
@@ -391,9 +425,18 @@ function tscStrict(dir, { nodeTypes = true, extra = {} } = {}) {
 test('B4: every installed .ts file of an all-layers install type-checks under strict with node types', { skip: NO_TSC }, () => {
 	const dir = nodeHost({ oxlint: '^1', '@oxlint/plugins': '^1' }, { '.gitignore': 'node_modules\n', 'bun.lock': '' });
 	install(dir, '--with-lanes', '--with-drift');
-	const ts = walk(dir).map((f) => f.slice(dir.length + 1)).filter((f) => f.endsWith('.ts'));
-	assert.deepEqual(ts.filter((f) => f.startsWith('tests/')).sort(), ['tests/drift-referents.test.ts', 'tests/drift-referents.vitest.config.ts', ...NODE_TS].sort(), 'the installed test .ts set changed: say here whether each type-checks');
-	assert.ok(ts.some((f) => f === 'tools/oxlint/anti-slop/index.ts'), 'the anti-slop plugin was not installed');
+	const ts = walk(dir)
+		.map((f) => f.slice(dir.length + 1))
+		.filter((f) => f.endsWith('.ts'));
+	assert.deepEqual(
+		ts.filter((f) => f.startsWith('tests/')).sort(),
+		['tests/drift-referents.test.ts', 'tests/drift-referents.vitest.config.ts', ...NODE_TS].sort(),
+		'the installed test .ts set changed: say here whether each type-checks',
+	);
+	assert.ok(
+		ts.some((f) => f === 'tools/oxlint/anti-slop/index.ts'),
+		'the anti-slop plugin was not installed',
+	);
 	const r = tscStrict(dir);
 	assert.equal(r.status, 0, r.out);
 });

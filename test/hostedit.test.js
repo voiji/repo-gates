@@ -99,11 +99,11 @@ const FIVE = () => ({ '.oxlintrc.json': OXLINT_RC, 'biome.json': BIOME, 'tsconfi
 
 // ------------------------------------------------------- package.json ---
 
-test('package.json: the gates script is a textual edit; a block it cannot edit in place, and a host\'s own different script (also with --force), are notes that leave every byte', () => {
+test("package.json: the gates script is a textual edit; a block it cannot edit in place, and a host's own different script (also with --force), are notes that leave every byte", () => {
 	const before = `${JSON.stringify({ name: 'fx', scripts: { test: 'echo ok', build: 'tsc' }, devDependencies: { x: '1' } }, null, 2)}\n`;
 	const edited = host({ 'package.json': before });
 	const out = run(edited, 'init');
-	assert.equal(insertion(before, read(edited, 'package.json')), `,\n    "gates": ${q(GATES)}`, 'only the new line (and the comma before it) is the installer\'s');
+	assert.equal(insertion(before, read(edited, 'package.json')), `,\n    "gates": ${q(GATES)}`, "only the new line (and the comma before it) is the installer's");
 	assert.match(hostLine(out, 'package.json'), /^ {4}package\.json: added `scripts\.gates` = "bash scripts\/gates\.sh"$/);
 
 	// A one-line `scripts` block cannot take the line in place: it used to be re-serialised, now it is a note.
@@ -158,7 +158,7 @@ test('oxlint config: ignorePatterns entries are inserted into strict JSON and th
 	const entries = entriesIn(block);
 	assert.ok(entries.includes(`${PLUGIN}/**`) && entries.length > 5, `entries: ${entries.length}`);
 	const after = read(dir, '.oxlintrc.json');
-	assert.equal(insertion(OXLINT_RC, after), `,\n    ${entries.map(q).join(',\n    ')}`, 'the entries go after the host\'s own, one per line, indentation copied');
+	assert.equal(insertion(OXLINT_RC, after), `,\n    ${entries.map(q).join(',\n    ')}`, "the entries go after the host's own, one per line, indentation copied");
 	assert.deepEqual(JSON.parse(after).ignorePatterns, ['dist', ...entries]);
 	const lint = tool(dir, 'oxlint', [PLUGIN]);
 	assert.doesNotMatch(lint.stdout, /planted\.ts/, `oxlint still reads ${PLUGIN}/planted.ts:\n${lint.stdout}`);
@@ -189,12 +189,12 @@ test('oxlint config: ignorePatterns entries are inserted into strict JSON and th
 
 // ---------------------------------------------------------- biome.json ---
 
-test('biome.json: bd\'s files and the plugin directory are inserted into files.includes behind a positive pattern and the real biome reads them; biome.jsonc, a list that starts with `!`, and `extends` are notes', () => {
+test("biome.json: bd's files and the plugin directory are inserted into files.includes behind a positive pattern and the real biome reads them; biome.jsonc, a list that starts with `!`, and `extends` are notes", () => {
 	const planted = { '.beads/planted.js': 'debugger;\n' };
 	const dir = host({ ...planted, 'biome.json': BIOME });
 	lend(dir, ['.bin/biome', '@biomejs/biome/package.json']);
 	const check = () => tool(dir, 'biome', ['check', '--no-errors-on-unmatched', '.beads/planted.js']);
-	assert.notEqual(check().status, 0, 'baseline: biome flags bd\'s file before the entry is there');
+	assert.notEqual(check().status, 0, "baseline: biome flags bd's file before the entry is there");
 	const out = run(dir, 'init');
 	const block = hostLine(out, 'biome.json');
 	assert.match(block, /^ {4}biome\.json: added `files\.includes` \+= "!\.beads", "!tools\/oxlint\/anti-slop"$/);
@@ -227,7 +227,7 @@ test('biome.json: bd\'s files and the plugin directory are inserted into files.i
 
 // ------------------------------------------------------- tsconfig.json ---
 
-test('tsconfig.json: exclude is inserted textually in the host\'s layout and tsc reads it; comments and `extends` are notes', () => {
+test("tsconfig.json: exclude is inserted textually in the host's layout and tsc reads it; comments and `extends` are notes", () => {
 	const planted = { [`${PLUGIN}/planted.ts`]: 'export const n: number = "no";\n' };
 	const tsconfig = '{\n  "compilerOptions": { "strict": true, "noEmit": true, "module": "nodenext", "target": "es2022", "types": [] },\n  "include": ["**/*.ts"]\n}\n';
 	const dir = host({ ...planted, 'tsconfig.json': tsconfig });
@@ -282,7 +282,8 @@ test('output shape of an edit: `<file>: added <entry>`, and with --dry-run `<fil
 
 test('output shape of a note: `<file>: NOT edited (<reason>). Add: <entry>`, the same four paths, and the file is as committed', () => {
 	const notes = {
-		'package.json': '{\n  "name": "fx",\n  "scripts": { "test": "x" },\n  "devDependencies": { "oxlint": "1.82.0", "@oxlint/plugins": "1.82.0", "typescript": "5.9.3", "@biomejs/biome": "2.5.12" }\n}\n',
+		'package.json':
+			'{\n  "name": "fx",\n  "scripts": { "test": "x" },\n  "devDependencies": { "oxlint": "1.82.0", "@oxlint/plugins": "1.82.0", "typescript": "5.9.3", "@biomejs/biome": "2.5.12" }\n}\n',
 		'.oxlintrc.json': '{\n  // c\n  "rules": {}\n}\n',
 		'biome.json': '{ "files": { "includes": ["!dist"] } }\n',
 		'tsconfig.json': '{\n  "extends": "./base.json"\n}\n',
@@ -318,11 +319,14 @@ test('re-run: with every entry already there each of the five paths prints one `
 
 // ------------------------------------------------------------ the rule ---
 
-test('the rule is written once, in README.md, in at most five sentences, and the paths\' notes point at it', () => {
+test("the rule is written once, in README.md, in at most five sentences, and the paths' notes point at it", () => {
 	const readme = readFileSync(join(HERE, '..', 'README.md'), 'utf8');
 	const heading = /^#{2,4} The one rule for host files\n+([\s\S]*?)(?=\n#{1,4} |\n\n\|)/m.exec(readme);
 	assert.ok(heading, 'README.md has no "The one rule for host files" section');
-	const sentences = heading[1].replace(/`[^`]*`/g, 'X').split(/(?<=[.!?])\s+(?=[A-Z`])/).filter(Boolean);
+	const sentences = heading[1]
+		.replace(/`[^`]*`/g, 'X')
+		.split(/(?<=[.!?])\s+(?=[A-Z`])/)
+		.filter(Boolean);
 	assert.ok(sentences.length >= 2 && sentences.length <= 5, `${sentences.length} sentences: ${sentences.join(' | ')}`);
 	for (const word of ['edit', 'note', 'textual']) assert.match(heading[1], new RegExp(word, 'i'), word);
 	assert.equal(readme.split('The one rule for host files').length - 1, 1, 'the rule is stated in one place');

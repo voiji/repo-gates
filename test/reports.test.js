@@ -21,10 +21,7 @@ const node = (cwd, ...args) => spawnSync(process.execPath, args, { cwd, encoding
 
 function fixture() {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-reports-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' } }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' } }, null, 2));
 	git(dir, 'init', '-q');
 	git(dir, 'config', 'user.email', 'test');
 	git(dir, 'config', 'user.name', 't');

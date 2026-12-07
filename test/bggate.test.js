@@ -347,7 +347,7 @@ describe('the background gate', { concurrency: 6 }, () => {
 		await noneLeft(dir);
 	});
 
-	test('the background row prints the job\'s own duration, not the wait at its turn', async () => {
+	test("the background row prints the job's own duration, not the wait at its turn", async () => {
 		const dir = await host();
 		const r = await run(dir, ['--no-stamp'], { BG_SLEEP: '2.2', SER_SLEEP: '3.5' });
 		assert.equal(r.status, 0, r.out);
@@ -386,7 +386,10 @@ describe('the background gate', { concurrency: 6 }, () => {
 	});
 
 	test('--ci and GATES_SERIAL=1 run in series: no overlap', async () => {
-		for (const [args, env] of [[['--ci'], {}], [[], { GATES_SERIAL: '1' }]]) {
+		for (const [args, env] of [
+			[['--ci'], {}],
+			[[], { GATES_SERIAL: '1' }],
+		]) {
 			const dir = await host();
 			const r = await run(dir, args, { ...env, POLL: '6' });
 			assert.equal(r.status, 0, r.out);
@@ -447,7 +450,10 @@ describe('the background gate', { concurrency: 6 }, () => {
 		await noneLeft(dir);
 	});
 
-	for (const [grace, lo, hi] of [[undefined, 5000, 7500], ['1', 1000, 3000]]) {
+	for (const [grace, lo, hi] of [
+		[undefined, 5000, 7500],
+		['1', 1000, 3000],
+	]) {
 		test(`the stop sends KILL after the grace period (${grace ?? 'default 5'}s): a gate that ignores TERM is gone afterwards`, async () => {
 			const dir = await host();
 			const r = await run(dir, [], { BG_MODE: 'ignore', BG_SLEEP: '31', SER_RC: '1', ...(grace ? { GATES_TEST_BG_GRACE: grace } : {}) });
@@ -478,7 +484,12 @@ describe('the background gate', { concurrency: 6 }, () => {
 	// signal on QUIT and HUP. Times are the gates' own: the job traps TERM and writes
 	// termmark when the stop reaches it, so "acted on when the row returns" is serend's
 	// write, then termmark's, and the event loop's lag here measures nothing.
-	for (const [sig, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGQUIT', QUIT_FATAL ? null : 131], ['SIGHUP', null]]) {
+	for (const [sig, code] of [
+		['SIGTERM', 143],
+		['SIGINT', 130],
+		['SIGQUIT', QUIT_FATAL ? null : 131],
+		['SIGHUP', null],
+	]) {
 		test(`${sig} to the runner's pid during a serial row: acted on when the row returns, the row untouched, then the background gate stopped`, async () => {
 			const dir = await host();
 			const { child, done, out } = launch(dir, [], { BG_MODE: 'term', BG_SLEEP: '31', SER_SLEEP: '1.5' });
@@ -489,7 +500,7 @@ describe('the background gate', { concurrency: 6 }, () => {
 			const r = await done;
 			// The base runner on TERM, QUIT and HUP dies at once and leaves the row running: serend must already exist.
 			assert.equal(has(dir, 'serend'), true, `the runner ended before the row did\n${r.out}`);
-			assert.equal(readFileSync(join(scratchOf(dir), 'serend'), 'utf8').trim(), '0', 'the row\'s sleep was signalled: the row must be left to its own end');
+			assert.equal(readFileSync(join(scratchOf(dir), 'serend'), 'utf8').trim(), '0', "the row's sleep was signalled: the row must be left to its own end");
 			assert.equal(has(dir, 'termmark'), true, `the stop never reached the background gate\n${r.out}`);
 			const gap = mtimeOf(dir, 'termmark') - mtimeOf(dir, 'serend');
 			assert.ok(gap >= 0, `the background gate was stopped ${-gap}ms before the row ended`);
@@ -509,7 +520,10 @@ describe('the background gate', { concurrency: 6 }, () => {
 		// if it runs out, which a runner acting at once never lets it do.
 		test(`${sig} to the runner's pid between rows: acted on at once`, async () => {
 			const dir = await host(undefined, undefined, (s) =>
-				s.replace(/^for i in "\$\{!NAMES\[@\]\}"; do\n\tname="\$\{NAMES\[\$i\]\}"\n/m, (m) => `${m}\t[ "$name" != ci-skips ] || { : > "$T/between"; rg_end=$((SECONDS + 5)); while [ "$SECONDS" -le "$rg_end" ]; do :; done; : > "$T/between-end"; }\n`),
+				s.replace(
+					/^for i in "\$\{!NAMES\[@\]\}"; do\n\tname="\$\{NAMES\[\$i\]\}"\n/m,
+					(m) => `${m}\t[ "$name" != ci-skips ] || { : > "$T/between"; rg_end=$((SECONDS + 5)); while [ "$SECONDS" -le "$rg_end" ]; do :; done; : > "$T/between-end"; }\n`,
+				),
 			);
 			const { child, done, out } = launch(dir, [], { BG_MODE: 'term', BG_SLEEP: '31' });
 			assert.equal(await until(() => has(dir, 'between')), true, `the runner never reached the gap between rows:\n${out()}`);
@@ -568,8 +582,11 @@ describe('the background gate', { concurrency: 6 }, () => {
 
 	// ── Serial rows in the foreground, as the serial runner runs them. With no gate
 	// marked the runner sets no trap, so what each row sees is the serial runner's.
-	test('a serial row keeps the runner\'s stdin: a non-final command reads it, the last command reads nothing', async () => {
-		for (const [cmd, want] of [['bash scripts/t-stdin.sh @M@ && true', 'got=[typed-line]'], ['bash scripts/t-stdin.sh @M@', 'got=[]']]) {
+	test("a serial row keeps the runner's stdin: a non-final command reads it, the last command reads nothing", async () => {
+		for (const [cmd, want] of [
+			['bash scripts/t-stdin.sh @M@ && true', 'got=[typed-line]'],
+			['bash scripts/t-stdin.sh @M@', 'got=[]'],
+		]) {
 			for (const scripts of [{}, undefined]) {
 				const dir = await host(scripts, cmd);
 				const r = await run(dir, ['--no-stamp'], {}, 'typed-line\n');
@@ -607,7 +624,7 @@ describe('the background gate', { concurrency: 6 }, () => {
 			const r = await runPty(dir, 'int', ['--no-stamp'], { SER_SLEEP: '9' });
 			assert.equal(r.hung, false, r.out);
 			assert.equal(readFileSync(join(scratchOf(dir), 'cleanup'), 'utf8').trim() !== '', true);
-			assert.equal(has(dir, 'tmpd'), false, 'the row\'s cleanup did not remove its temp dir');
+			assert.equal(has(dir, 'tmpd'), false, "the row's cleanup did not remove its temp dir");
 			assert.deepEqual({ status: r.status, signal: r.signal }, baseEnd, JSON.stringify(r));
 			if (baseEnd.status === 0) assert.match(r.out, /^ {2}serial\s+\^Cok\s+\d+s\n {2}ci-skips\s+ok/m);
 			else assert.equal(r.out, `  ${'serial'.padEnd(22)} ^C`);
@@ -622,8 +639,8 @@ describe('the background gate', { concurrency: 6 }, () => {
 			const r = await runPty(dir, 'int', [], { SER_SLEEP: '9', BG_SLEEP: '31', BG_MODE: ignore ? 'ignore' : 'term', ...(ignore ? { GATES_TEST_BG_GRACE: '1' } : {}) }, 'go');
 			await go;
 			assert.equal(r.hung, false, r.out);
-			assert.equal(has(dir, 'cleanup'), true, 'the row\'s cleanup never ran');
-			assert.equal(has(dir, 'tmpd'), false, 'the row\'s cleanup did not remove its temp dir');
+			assert.equal(has(dir, 'cleanup'), true, "the row's cleanup never ran");
+			assert.equal(has(dir, 'tmpd'), false, "the row's cleanup did not remove its temp dir");
 			assert.equal(r.status, 130, JSON.stringify(r));
 			// A TERM-ignoring job ends by KILL, which it cannot record: the run's end, by the pty's
 			// leader. Otherwise the job's own record of the stop's TERM, from the Ctrl-C.
@@ -638,12 +655,12 @@ describe('the background gate', { concurrency: 6 }, () => {
 		});
 	}
 
-	test('after the background gate\'s row the traps are gone: Ctrl-C to a later row that handles it lets the run go on, as the serial runner does', { skip: NO_PTY }, async () => {
+	test("after the background gate's row the traps are gone: Ctrl-C to a later row that handles it lets the run go on, as the serial runner does", { skip: NO_PTY }, async () => {
 		const dir = await host(undefined, undefined, (s) => s.replace(/^NAMES=\((.*)\)$/m, 'NAMES=($1 later)').replace(/^(CMDS=\(\n(?:\t.*\n)*)\)$/m, '$1\t"bash scripts/t-int.sh @M@"\n)'));
 		assert.match(readFileSync(join(dir, GATES), 'utf8'), /^NAMES=\(serial ci-skips test later\)$/m);
 		const r = await runPty(dir, 'int', ['--no-stamp'], { BG_SLEEP: '0.5', INT_SLEEP: '9' }, 'intstart');
 		assert.equal(r.hung, false, r.out);
-		assert.equal(has(dir, 'tmpd'), false, 'the row\'s cleanup did not remove its temp dir');
+		assert.equal(has(dir, 'tmpd'), false, "the row's cleanup did not remove its temp dir");
 		assert.deepEqual({ status: r.status, signal: r.signal }, SH_IS_BASH ? { status: 0, signal: null } : { status: null, signal: 2 }, JSON.stringify(r));
 		assert.match(r.out, SH_IS_BASH ? /^ {2}test\s+ok\s+\d+s\n {2}later\s+\^Cok/m : /^ {2}test\s+ok\s+\d+s\n {2}later\s+\^C$/m);
 		await noneLeft(dir);
@@ -651,7 +668,10 @@ describe('the background gate', { concurrency: 6 }, () => {
 
 	// Ctrl-\ and a hangup end the row by its signal, as on the serial runner, and the
 	// runner by the same signal; with a gate marked the job is stopped first.
-	for (const [action, key, sig] of [['quit', 'Ctrl-\\', 3], ['hup', 'a hangup', 1]]) {
+	for (const [action, key, sig] of [
+		['quit', 'Ctrl-\\', 3],
+		['hup', 'a hangup', 1],
+	]) {
 		for (const marked of [false, true]) {
 			test(`${key} on a terminal during a serial row, ${marked ? 'a gate marked: the background gate stopped too' : 'no gate marked'}`, { skip: NO_PTY }, async () => {
 				const dir = await host(marked ? undefined : {}, 'bash scripts/t-fg.sh @M@');
@@ -690,7 +710,7 @@ describe('the background gate', { concurrency: 6 }, () => {
 		await noneLeft(dir);
 	});
 
-	test('a row\'s exit status is rendered as is, 130 and 143 included', async () => {
+	test("a row's exit status is rendered as is, 130 and 143 included", async () => {
 		const dir = await host({});
 		for (const rc of [0, 1, 2, 126, 127, 130, 143]) {
 			const r = await run(dir, ['--no-stamp'], { SER_RC: String(rc), POLL: '1' });
@@ -718,7 +738,7 @@ describe('the background gate', { concurrency: 6 }, () => {
 		await noneLeft(dir, nf);
 	});
 
-	test('10,000 lines on stdout and stderr reach the row\'s log in order, green or red, with no job-control notice', async () => {
+	test("10,000 lines on stdout and stderr reach the row's log in order, green or red, with no job-control notice", async () => {
 		const want = `${Array.from({ length: 10000 }, (_, i) => `out-${i}\nerr-${i}`).join('\n')}\n`;
 		const dir = await host({}, 'bash scripts/t-lots.sh @M@');
 		const green = await run(dir, ['--no-stamp']);

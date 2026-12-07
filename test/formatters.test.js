@@ -61,8 +61,16 @@ function host(devDependencies = {}, files = {}) {
 	return dir;
 }
 const init = (dir, ...args) => execFileSync(process.execPath, [CLI, 'init', ...args], { cwd: dir, encoding: 'utf8', env: scrubbed() });
-const gateNames = (dir) => read(dir, 'scripts/gates.sh').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
-const gateCmds = (dir) => [...read(dir, 'scripts/gates.sh').match(/^CMDS=\(\n([\s\S]*?)\n\)/m)[1].matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+const gateNames = (dir) =>
+	read(dir, 'scripts/gates.sh')
+		.match(/^NAMES=\((.*)\)$/m)[1]
+		.split(' ');
+const gateCmds = (dir) =>
+	[
+		...read(dir, 'scripts/gates.sh')
+			.match(/^CMDS=\(\n([\s\S]*?)\n\)/m)[1]
+			.matchAll(/"([^"]*)"/g),
+	].map((m) => m[1]);
 const yml = (dir) => read(dir, 'lefthook.yml');
 /** The text of one top-level lefthook block. */
 /** The jobs of a lefthook block: what follows `commands:`, past the explanatory comment. */
@@ -105,8 +113,24 @@ const body = (name) => {
 };
 // What prettier 3.10.1 reads (each is run against the real tool below), and near misses it does not.
 const PRETTIER_READS = [
-	'.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.json5', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.ts', '.prettierrc.cts', '.prettierrc.mts', '.prettierrc.toml',
-	'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'prettier.config.cts', 'prettier.config.mts',
+	'.prettierrc',
+	'.prettierrc.json',
+	'.prettierrc.yaml',
+	'.prettierrc.yml',
+	'.prettierrc.json5',
+	'.prettierrc.js',
+	'.prettierrc.cjs',
+	'.prettierrc.mjs',
+	'.prettierrc.ts',
+	'.prettierrc.cts',
+	'.prettierrc.mts',
+	'.prettierrc.toml',
+	'prettier.config.js',
+	'prettier.config.cjs',
+	'prettier.config.mjs',
+	'prettier.config.ts',
+	'prettier.config.cts',
+	'prettier.config.mts',
 ];
 const PRETTIER_IGNORES = ['.prettierrc.jsonc', 'prettier.config.json', 'prettier.config.yaml', '.prettier.json', 'prettier.json', '.prettierrc.txt'];
 // oxfmt 0.81.0 reads these four by name; `-c` reads any path, which no detection can see.
@@ -186,7 +210,7 @@ test('oxfmt: the config names the installed oxfmt reads are the names detection 
 	assert.equal(plan.detect(key).oxfmt, false);
 });
 
-test('oxlint: the dependency or an .oxlintrc.json is the host\'s linter; the plugin-carrying flag stays the dependency', () => {
+test("oxlint: the dependency or an .oxlintrc.json is the host's linter; the plugin-carrying flag stays the dependency", () => {
 	const dep = tmp('oxdet');
 	writeFileSync(join(dep, 'package.json'), '{"name":"x","devDependencies":{"oxlint":"1.82.0"}}');
 	assert.deepEqual([plan.detect(dep).oxlint, plan.detect(dep).oxlintTool], [true, true]);
@@ -275,7 +299,12 @@ test('measured: two formatters over one file undo each other, except biome with 
 		prettier: (f) => exit(bin('prettier'), ['--check', f], dir).status,
 		oxfmt: (f) => exit(bin('oxfmt'), ['--check', f], dir).status,
 	};
-	for (const [a, b] of [['biome', 'prettier'], ['prettier', 'biome'], ['biome', 'oxfmt'], ['oxfmt', 'biome']]) {
+	for (const [a, b] of [
+		['biome', 'prettier'],
+		['prettier', 'biome'],
+		['biome', 'oxfmt'],
+		['oxfmt', 'biome'],
+	]) {
 		writeFileSync(join(dir, 's.js'), SRC);
 		assert.equal(fix[a]('s.js').status, 0);
 		assert.equal(check[a]('s.js'), 0, `${a}'s own check is green after its own fixer`);
@@ -333,7 +362,7 @@ test('oxfmt: an oxfmt-check row, a staged fixer, a merge-time format job', () =>
 	assert.doesNotMatch(jobsOf(merge), /--write|--fix/, 'a merge job never writes');
 });
 
-test('plain oxlint: an oxlint-check row that fails on warnings, a --fix fixer, and it is the merge hook\'s lint job when nothing else lints', () => {
+test("plain oxlint: an oxlint-check row that fails on warnings, a --fix fixer, and it is the merge hook's lint job when nothing else lints", () => {
 	const dir = host({ oxlint: '1.82.0' });
 	const out = init(dir);
 	assert.match(out, /oxlint-check\s+npx oxlint --deny-warnings/);
@@ -373,7 +402,7 @@ test('the anti-slop setup gets slop-check, plus plain oxlint where nothing else 
 	assert.deepEqual(gateNames(mine), ['oxlint-check', 'ci-skips', 'test'], 'a host config without the plugin: slop-check withheld, its own oxlint judged');
 	// The config is edited only to add the ignorePatterns entries, textually: every host byte stays.
 	const edited = read(mine, '.oxlintrc.json');
-	assert.ok(/^\{"rules":\{"no-debugger":"error"\}\n?\}?/.test(edited) || edited.startsWith('{"rules":{"no-debugger":"error"}'), 'the host config\'s own bytes stay');
+	assert.ok(/^\{"rules":\{"no-debugger":"error"\}\n?\}?/.test(edited) || edited.startsWith('{"rules":{"no-debugger":"error"}'), "the host config's own bytes stay");
 	assert.deepEqual(Object.keys(JSON.parse(edited)), ['rules', 'ignorePatterns']);
 	assert.deepEqual(JSON.parse(edited).rules, { 'no-debugger': 'error' });
 });
@@ -452,15 +481,31 @@ test('two formatters: biome with its formatter turned off is a linter beside the
 	]) {
 		const dir = host({ '@biomejs/biome': '2.5.12', prettier: '3.10.1' }, { [file]: text });
 		const out = init(dir);
-		assert.deepEqual(names(dir).filter((n) => /-check$/.test(n)), ['biome-check', 'prettier-check'], label);
-		assert.deepEqual(fixerKeys(dir).filter((k) => FORMATTING_FIXERS.includes(k)), ['biome', 'prettier'], `${label}: biome lints first, prettier formats last`);
+		assert.deepEqual(
+			names(dir).filter((n) => /-check$/.test(n)),
+			['biome-check', 'prettier-check'],
+			label,
+		);
+		assert.deepEqual(
+			fixerKeys(dir).filter((k) => FORMATTING_FIXERS.includes(k)),
+			['biome', 'prettier'],
+			`${label}: biome lints first, prettier formats last`,
+		);
 		assert.doesNotMatch(out, /! formatters:/, label);
 	}
 	// A config this code cannot read is not a licence to install two fixers: assume biome formats.
-	for (const [label, text] of [['unparseable', '{ "formatter": '], ['formatter on', '{ "formatter": { "enabled": true } }'], ['a language-level key only', '{ "javascript": { "formatter": { "enabled": false } } }']]) {
+	for (const [label, text] of [
+		['unparseable', '{ "formatter": '],
+		['formatter on', '{ "formatter": { "enabled": true } }'],
+		['a language-level key only', '{ "javascript": { "formatter": { "enabled": false } } }'],
+	]) {
 		const dir = host({ '@biomejs/biome': '2.5.12', prettier: '3.10.1' }, { 'biome.json': `${text}\n` });
 		const out = init(dir);
-		assert.deepEqual(fixerKeys(dir).filter((k) => FORMATTING_FIXERS.includes(k)), ['biome'], label);
+		assert.deepEqual(
+			fixerKeys(dir).filter((k) => FORMATTING_FIXERS.includes(k)),
+			['biome'],
+			label,
+		);
 		assert.match(out, /! formatters: [^\n]*\bprettier\b/, label);
 	}
 });
@@ -570,7 +615,10 @@ test('the merge-time jobs are red on a planted defect, leave the tree as they fo
 function proveRows() {
 	const rows = {};
 	for (const line of PROVE.split('\n')) {
-		const cells = line.trim().split(/ \| /).map((c) => c.replace(/^\| /, '').replace(/ \|$/, '').trim());
+		const cells = line
+			.trim()
+			.split(/ \| /)
+			.map((c) => c.replace(/^\| /, '').replace(/ \|$/, '').trim());
 		const gate = /^`(prettier-check|oxfmt-check|oxlint-check)`$/.exec(cells[0])?.[1];
 		if (!gate) continue;
 		const tick = (c) => /^`(.*)`$/.exec(c)?.[1];
@@ -585,67 +633,75 @@ test('prove.md has a plant and an expected red line for prettier-check, oxfmt-ch
 	for (const [gate, r] of Object.entries(rows)) assert.ok(r.file && r.plant && r.expectRed, `${gate}: incomplete row ${JSON.stringify(r)}`);
 });
 
-for (const [gate, tool] of [['prettier-check', 'prettier'], ['oxfmt-check', 'oxfmt'], ['oxlint-check', 'oxlint']]) {
-	test(`${gate} inversion, hooks on: a hooked commit of the plant leaves the gate green; the staged plant is RED with the line prove.md names; git rm -f makes it green`, { skip, timeout: 180_000 }, () => {
-		const r = proveRows()[gate];
-		assert.ok(r, `prove.md has no row for ${gate}`);
-		assert.match(PROVE, /stage it with `git add`/, 'prove.md says to stage the plant');
-		assert.match(PROVE, /Do NOT commit the plant/, 'prove.md says not to commit the plant');
-		assert.match(PROVE, /Reset with `git rm -f <plant file>`/, 'prove.md names the reset');
-		const file = r.file.replace('<file>', 'planted');
-		const dir = host({ [tool]: '1' });
-		lend(dir, [tool, 'lefthook']);
-		init(dir);
-		// The tailored host: what the install wrote is formatted, as step 3 leaves it.
-		if (tool === 'prettier') exit(bin(tool), ['--write', '--ignore-unknown', '.'], dir);
-		if (tool === 'oxfmt') exit(bin(tool), ['--write'], dir);
-		commitAll(dir, 'gates');
-		// The hooks are ON, in this scratch host's own git directory (never in the lane tree).
-		const installed = exit(bin('lefthook'), ['install'], dir);
-		assert.equal(installed.status, 0, `${installed.stdout}${installed.stderr}`);
-		assert.ok(existsSync(join(dir, '.git/hooks/pre-commit')), 'lefthook wrote the pre-commit hook into the host');
-		const clean = gatesOf(dir);
-		assert.ok(clean.ok, clean.out);
-		assert.match(clean.out, new RegExp(`${gate}\\s+ok`));
-		const hooked = (msg) => exit('git', ['commit', '-qm', msg], dir);
+for (const [gate, tool] of [
+	['prettier-check', 'prettier'],
+	['oxfmt-check', 'oxfmt'],
+	['oxlint-check', 'oxlint'],
+]) {
+	test(
+		`${gate} inversion, hooks on: a hooked commit of the plant leaves the gate green; the staged plant is RED with the line prove.md names; git rm -f makes it green`,
+		{ skip, timeout: 180_000 },
+		() => {
+			const r = proveRows()[gate];
+			assert.ok(r, `prove.md has no row for ${gate}`);
+			assert.match(PROVE, /stage it with `git add`/, 'prove.md says to stage the plant');
+			assert.match(PROVE, /Do NOT commit the plant/, 'prove.md says not to commit the plant');
+			assert.match(PROVE, /Reset with `git rm -f <plant file>`/, 'prove.md names the reset');
+			const file = r.file.replace('<file>', 'planted');
+			const dir = host({ [tool]: '1' });
+			lend(dir, [tool, 'lefthook']);
+			init(dir);
+			// The tailored host: what the install wrote is formatted, as step 3 leaves it.
+			if (tool === 'prettier') exit(bin(tool), ['--write', '--ignore-unknown', '.'], dir);
+			if (tool === 'oxfmt') exit(bin(tool), ['--write'], dir);
+			commitAll(dir, 'gates');
+			// The hooks are ON, in this scratch host's own git directory (never in the lane tree).
+			const installed = exit(bin('lefthook'), ['install'], dir);
+			assert.equal(installed.status, 0, `${installed.stdout}${installed.stderr}`);
+			assert.ok(existsSync(join(dir, '.git/hooks/pre-commit')), 'lefthook wrote the pre-commit hook into the host');
+			const clean = gatesOf(dir);
+			assert.ok(clean.ok, clean.out);
+			assert.match(clean.out, new RegExp(`${gate}\\s+ok`));
+			const hooked = (msg) => exit('git', ['commit', '-qm', msg], dir);
 
-		// Why the recipe stages: a COMMITTED plant is fixed by the pre-commit job, so the formatter gates stay green.
-		writeFileSync(join(dir, file), `${r.plant}\n`);
-		quietGit(dir, 'add', file);
-		const c = hooked('plant');
-		assert.equal(c.status, 0, `${c.stdout}${c.stderr}`);
-		const committed = git(dir, 'show', `HEAD:${file}`);
-		const afterCommit = gatesOf(dir);
-		if (tool === 'oxlint') {
-			// Measured: `oxlint --fix` does not remove `debugger;`, so this plant survives the hook and is red either way.
-			assert.equal(committed, r.plant, 'oxlint --fix left debugger; alone');
-			assert.ok(!afterCommit.ok, 'the oxlint plant survives a hooked commit');
-		} else {
-			assert.notEqual(committed, r.plant, 'the pre-commit fixer rewrote the committed plant');
-			assert.ok(afterCommit.ok, `a hooked commit of the plant left the gate RED, so the recipe would not need to stage:\n${afterCommit.out}`);
-			assert.match(afterCommit.out, new RegExp(`${gate}\\s+ok`));
-		}
-		quietGit(dir, 'rm', '-qf', file);
-		commitAll(dir, 'unplant');
-		assert.equal(git(dir, 'status', '--short'), '');
-		assert.ok(gatesOf(dir).ok);
+			// Why the recipe stages: a COMMITTED plant is fixed by the pre-commit job, so the formatter gates stay green.
+			writeFileSync(join(dir, file), `${r.plant}\n`);
+			quietGit(dir, 'add', file);
+			const c = hooked('plant');
+			assert.equal(c.status, 0, `${c.stdout}${c.stderr}`);
+			const committed = git(dir, 'show', `HEAD:${file}`);
+			const afterCommit = gatesOf(dir);
+			if (tool === 'oxlint') {
+				// Measured: `oxlint --fix` does not remove `debugger;`, so this plant survives the hook and is red either way.
+				assert.equal(committed, r.plant, 'oxlint --fix left debugger; alone');
+				assert.ok(!afterCommit.ok, 'the oxlint plant survives a hooked commit');
+			} else {
+				assert.notEqual(committed, r.plant, 'the pre-commit fixer rewrote the committed plant');
+				assert.ok(afterCommit.ok, `a hooked commit of the plant left the gate RED, so the recipe would not need to stage:\n${afterCommit.out}`);
+				assert.match(afterCommit.out, new RegExp(`${gate}\\s+ok`));
+			}
+			quietGit(dir, 'rm', '-qf', file);
+			commitAll(dir, 'unplant');
+			assert.equal(git(dir, 'status', '--short'), '');
+			assert.ok(gatesOf(dir).ok);
 
-		// The recipe: stage the plant, do not commit it. The gate reads the working tree.
-		writeFileSync(join(dir, file), `${r.plant}\n`);
-		quietGit(dir, 'add', file);
-		const red = gatesOf(dir);
-		assert.ok(!red.ok, `the gate set passed with the plant staged in ${file}`);
-		assert.match(red.out, new RegExp(`gates FAILED at '${gate}'`));
-		assert.ok(red.out.includes(r.expectRed.replace('<file>', 'planted')), `no "${r.expectRed}" in:\n${red.out}`);
+			// The recipe: stage the plant, do not commit it. The gate reads the working tree.
+			writeFileSync(join(dir, file), `${r.plant}\n`);
+			quietGit(dir, 'add', file);
+			const red = gatesOf(dir);
+			assert.ok(!red.ok, `the gate set passed with the plant staged in ${file}`);
+			assert.match(red.out, new RegExp(`gates FAILED at '${gate}'`));
+			assert.ok(red.out.includes(r.expectRed.replace('<file>', 'planted')), `no "${r.expectRed}" in:\n${red.out}`);
 
-		// The reset: index and tree are clean again, and the gate reads ok.
-		quietGit(dir, 'rm', '-qf', file);
-		assert.equal(git(dir, 'status', '--short'), '', 'git rm -f left the index or the tree dirty');
-		const green = gatesOf(dir);
-		assert.ok(green.ok, green.out);
-		assert.match(green.out, new RegExp(`${gate}\\s+ok`));
-		rmSync(dir, { recursive: true, force: true });
-	});
+			// The reset: index and tree are clean again, and the gate reads ok.
+			quietGit(dir, 'rm', '-qf', file);
+			assert.equal(git(dir, 'status', '--short'), '', 'git rm -f left the index or the tree dirty');
+			const green = gatesOf(dir);
+			assert.ok(green.ok, green.out);
+			assert.match(green.out, new RegExp(`${gate}\\s+ok`));
+			rmSync(dir, { recursive: true, force: true });
+		},
+	);
 }
 
 test('every scratch-host spawn in this file goes through run() or scrubbed(): none inherits a leaked GIT_DIR', () => {
@@ -681,7 +737,8 @@ const commitUsesLeft = (note) => {
 test('the formatter and linter note gives no step that commits the plant: every commit word in it matches a named allowed phrase', () => {
 	const note = proveNote();
 	assert.deepEqual(commitUsesLeft(note), []);
-	for (const [name, re] of Object.entries(COMMIT_ALLOWED).filter(([name]) => name !== 'nounFixer')) assert.ok(new RegExp(re.source).test(note), `the allowed phrase "${name}" no longer appears in the note: drop it from the list`);
+	for (const [name, re] of Object.entries(COMMIT_ALLOWED).filter(([name]) => name !== 'nounFixer'))
+		assert.ok(new RegExp(re.source).test(note), `the allowed phrase "${name}" no longer appears in the note: drop it from the list`);
 	assert.ok(note.indexOf('`git add`') > 0 && note.indexOf('`git add`') < note.indexOf('Do NOT commit the plant'), 'the note stages first, then bans the commit');
 });
 
@@ -689,7 +746,13 @@ test('the allow list rejects wordings that commit the plant: "pre-commit it", "g
 	const note = proveNote();
 	const base = 'and stage it with `git add`, run';
 	assert.ok(note.includes(base), 'the recipe sentence moved: this test must find it');
-	for (const bad of ['and pre-commit it, run', 'and save it into history with git ci, run', 'and stage it with `git add`, then run git ci -m plant, run', 'and stage it with `git add`, then make a committed plant, run', 'and stage it with `git add` and git commit -m x, run']) {
+	for (const bad of [
+		'and pre-commit it, run',
+		'and save it into history with git ci, run',
+		'and stage it with `git add`, then run git ci -m plant, run',
+		'and stage it with `git add`, then make a committed plant, run',
+		'and stage it with `git add` and git commit -m x, run',
+	]) {
 		assert.notDeepEqual(commitUsesLeft(note.replace(base, bad)), [], `an allowed wording that commits: ${bad}`);
 	}
 });
@@ -779,7 +842,7 @@ test('a real two-fixer run: with biome and prettier both present, the commit lea
 	quietGit(dir, 'add', '-A');
 	const r = lefthook(dir, 'pre-commit');
 	assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-	assert.equal(exit(bin('biome'), ['check', 'src/a.ts'], dir).status, 0, 'the winner\'s check is green on what its fixer left');
+	assert.equal(exit(bin('biome'), ['check', 'src/a.ts'], dir).status, 0, "the winner's check is green on what its fixer left");
 	assert.equal(git(dir, 'diff', '--name-only'), '');
 	assert.ok(!names(dir).includes('prettier-check'));
 });

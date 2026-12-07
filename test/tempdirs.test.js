@@ -50,7 +50,10 @@ function fixture(devDependencies = {}) {
 	return dir;
 }
 
-const gateNames = (dir) => readFileSync(join(dir, 'scripts/gates.sh'), 'utf8').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
+const gateNames = (dir) =>
+	readFileSync(join(dir, 'scripts/gates.sh'), 'utf8')
+		.match(/^NAMES=\((.*)\)$/m)[1]
+		.split(' ');
 
 // ------------------------------------------------------------- temp-dirs ---
 
@@ -126,11 +129,7 @@ test('temp-dirs sees a co-located spec, a renamed import, and not prose or TMPDI
 	assert.match(red.out, /app\/feature\/save\.spec\.tsx\n\s+:1 /);
 	assert.match(red.out, /e2eTempDir\(prefix\)/);
 
-	write(
-		dir,
-		'app/feature/save.spec.tsx',
-		"// mkdtempSync(join(tmpdir(), 'x')) is what this used to do.\nexport const where = process.env.TMPDIR; // not tmpdir()\n",
-	);
+	write(dir, 'app/feature/save.spec.tsx', "// mkdtempSync(join(tmpdir(), 'x')) is what this used to do.\nexport const where = process.env.TMPDIR; // not tmpdir()\n");
 	// Application code is not a test file, so it may use the OS temp dir.
 	write(dir, 'app/feature/cache.ts', "import { tmpdir } from 'node:os';\nexport const cache = tmpdir();\n");
 	commit(dir, 'prose only');
@@ -250,7 +249,7 @@ test('baseline-commits is installed with the baselines it guards, and not withou
 	assert.ok(gateNames(drift).includes('baseline-commits'));
 	const gate = readFileSync(join(drift, 'scripts/check-baseline-commits.mjs'), 'utf8');
 	assert.doesNotMatch(gate, /@@/);
-	assert.match(gate, /npm run \$\{name\} --write/, 'the remediation speaks this repo\'s package manager');
+	assert.match(gate, /npm run \$\{name\} --write/, "the remediation speaks this repo's package manager");
 	// A later run with no flag still sees the baselines the first one shipped.
 	commit(drift, 'install');
 	assert.match(init(drift, '--dry-run'), /baseline-commits\s+node scripts\/check-baseline-commits\.mjs/);

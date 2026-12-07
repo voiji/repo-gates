@@ -16,8 +16,7 @@ import { after, test } from 'node:test';
 const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'repo-gates.js');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const ENV = { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, E2E_FRESHNESS_BYPASS: '', E2E_PORT: '', E2E_LEASE_BYPASS: '', E2E_LEASE_LOCK: '', E2E_LEASE_HELD_BY: '' };
-const init = (cwd, args = [], env = {}) =>
-	execFileSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...ENV, ...env } });
+const init = (cwd, args = [], env = {}) => execFileSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...ENV, ...env } });
 /** Run a command; never throws. `out` is stdout + stderr, `last` the last stdout line. */
 const run = (cwd, cmd, args = [], env = {}) => {
 	const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: { ...ENV, ...env } });
@@ -43,11 +42,7 @@ after(() => {
 function installed(env = {}) {
 	const dir = realpathSync(mkdtempSync(join(tmpdir(), 'repo-gates-fresh-')));
 	made.push(dir);
-	write(
-		dir,
-		'package.json',
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, devDependencies: { '@playwright/test': '^1.40.0' } }, null, 2),
-	);
+	write(dir, 'package.json', JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, devDependencies: { '@playwright/test': '^1.40.0' } }, null, 2));
 	write(dir, 'src/app.js', 'export const a = 1;\n');
 	write(dir, 'docs/notes.md', 'notes\n');
 	git(dir, 'init', '-q', '-b', 'main');
@@ -149,10 +144,7 @@ test('fresh install, no stamp, unseeded baseline: SKIP naming the seed command, 
 	const { dir } = installed();
 	const r = gate(dir);
 	assert.equal(r.code, 0, r.out);
-	assert.equal(
-		r.last,
-		'SKIP: no e2e sweep recorded yet — seed with bash scripts/e2e-full.sh, then node scripts/check-e2e-freshness.mjs --write --raise-baseline',
-	);
+	assert.equal(r.last, 'SKIP: no e2e sweep recorded yet — seed with bash scripts/e2e-full.sh, then node scripts/check-e2e-freshness.mjs --write --raise-baseline');
 	// A browser-reachable change does not make it red: nothing is recorded to be stale against.
 	write(dir, 'src/app.js', 'export const a = 2;\n');
 	commit(dir, 'src');
@@ -391,7 +383,7 @@ test('two worktrees of one repo contend for the same lease: held in main, a lane
 			execFileSync('sleep', ['0.1']);
 		}
 		const status = run(wt, 'bash', ['scripts/e2e-lease.sh', 'status']);
-		assert.match(status.out, /^HELD: main-holder /, 'the lane sees the main checkout\'s lease');
+		assert.match(status.out, /^HELD: main-holder /, "the lane sees the main checkout's lease");
 		const blocked = run(wt, 'bash', ['scripts/e2e-lease.sh', 'acquire', 'lane-y', '0']);
 		assert.equal(blocked.code, 1, blocked.out);
 		assert.match(blocked.out, /timed out after 0s waiting for: main-holder /);
@@ -402,7 +394,7 @@ test('two worktrees of one repo contend for the same lease: held in main, a lane
 	const taken = run(wt, 'bash', ['scripts/e2e-lease.sh', 'acquire', 'lane-y', '0']);
 	assert.equal(taken.code, 0, taken.out);
 	assert.match(taken.out, /e2e lease acquired by lane-y/);
-	assert.match(run(dir, 'bash', ['scripts/e2e-lease.sh', 'status']).out, /^HELD: lane-y /, 'and main sees the lane\'s');
+	assert.match(run(dir, 'bash', ['scripts/e2e-lease.sh', 'status']).out, /^HELD: lane-y /, "and main sees the lane's");
 	assert.equal(run(wt, 'bash', ['scripts/e2e-lease.sh', 'release', 'lane-y']).code, 0);
 });
 

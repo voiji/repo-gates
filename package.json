@@ -5,13 +5,33 @@
 	"type": "module",
 	"license": "MIT",
 	"author": "Wojciech Poroslo",
-	"repository": { "type": "git", "url": "git+https://github.com/wporoslo/repo-gates.git" },
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/wporoslo/repo-gates.git"
+	},
 	"homepage": "https://github.com/wporoslo/repo-gates#readme",
-	"bugs": { "url": "https://github.com/wporoslo/repo-gates/issues" },
-	"bin": { "repo-gates": "bin/repo-gates.js" },
-	"files": ["bin", "lib", "payload", "LICENSE", "README.md"],
-	"engines": { "node": ">=18" },
-	"scripts": { "test": "node --test test/*.test.js", "test:all": "REPO_GATES_TEST_BD=1 node --test test/*.test.js" },
+	"bugs": {
+		"url": "https://github.com/wporoslo/repo-gates/issues"
+	},
+	"bin": {
+		"repo-gates": "bin/repo-gates.js"
+	},
+	"files": [
+		"bin",
+		"lib",
+		"payload",
+		"LICENSE",
+		"README.md"
+	],
+	"engines": {
+		"node": ">=18"
+	},
+	"scripts": {
+		"test": "node --test test/*.test.js",
+		"test:all": "REPO_GATES_TEST_BD=1 node --test test/*.test.js",
+		"format": "oxfmt",
+		"format:check": "oxfmt --check"
+	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.12",
 		"@oxlint/plugins": "1.82.0",
@@ -26,5 +46,13 @@
 		"typescript6": "npm:typescript@6.0.3",
 		"vitest": "5.0.0"
 	},
-	"keywords": ["git-hooks", "lefthook", "pre-push", "ci", "gates", "playwright", "worktree"]
+	"keywords": [
+		"git-hooks",
+		"lefthook",
+		"pre-push",
+		"ci",
+		"gates",
+		"playwright",
+		"worktree"
+	]
 }

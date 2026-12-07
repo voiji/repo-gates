@@ -46,15 +46,13 @@ test('addGateRows: a file it cannot read unambiguously is refused and left as it
 	assert.match(addGateRows('echo nothing\n', [row('a')]).refused, /no one-line NAMES/);
 });
 
-test('missingLefthookJobs: a job in repo-gates\' block and not in the host\'s block of the same hook, with its YAML', () => {
+test("missingLefthookJobs: a job in repo-gates' block and not in the host's block of the same hook, with its YAML", () => {
 	const host = 'pre-merge-commit:\n  commands:\n    mine:\n      run: echo hi\n    lint:\n      run: my-lint\npre-push:\n  commands:\n    x:\n      run: y\n';
 	const blocks = {
 		'pre-merge-commit': 'pre-merge-commit:\n  # a comment\n  commands:\n    lint:\n      run: bunx oxlint\n    format:\n      run: bunx oxfmt --check .\n      glob: "*.ts"\n',
 		'pre-commit': 'pre-commit:\n  commands:\n    oxlint:\n      run: z\n',
 	};
-	assert.deepEqual(missingLefthookJobs(host, blocks), [
-		{ hook: 'pre-merge-commit', name: 'format', yaml: '    format:\n      run: bunx oxfmt --check .\n      glob: "*.ts"' },
-	]);
+	assert.deepEqual(missingLefthookJobs(host, blocks), [{ hook: 'pre-merge-commit', name: 'format', yaml: '    format:\n      run: bunx oxfmt --check .\n      glob: "*.ts"' }]);
 });
 
 test('a re-run after oxlint, its plugins and oxfmt are added: gates.sh gains their rows and keeps a hand-added one; the lefthook note names the missing jobs', () => {

@@ -48,7 +48,6 @@ function plainRepo(pkg = { name: 'fx', version: '1.0.0', scripts: { test: 'echo 
 	return dir;
 }
 
-
 let template = null;
 before(() => {
 	if (!BD_ON) return;
@@ -116,7 +115,7 @@ function lendLefthook(dir) {
 }
 const withLefthook = { name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, devDependencies: { lefthook: '^2.0.0' } };
 
-test('M1: core.hooksPath set explicitly to git\'s own dir installs lefthook with --force, and the hook lands', { skip: NO_LEFTHOOK }, () => {
+test("M1: core.hooksPath set explicitly to git's own dir installs lefthook with --force, and the hook lands", { skip: NO_LEFTHOOK }, () => {
 	const dir = plainRepo(withLefthook);
 	lendLefthook(dir);
 	git(dir, 'config', 'core.hooksPath', '.git/hooks');
@@ -139,7 +138,7 @@ test('M1: when lefthook cannot be run, the advised command carries --force for a
 	assert.match(r.out, /could not run `lefthook install` — do it by hand: \S+ lefthook install --force/);
 });
 
-test('M2: no lefthook dependency and a foreign pre-push in git\'s hooks dir: init proceeds, the hook is untouched and noted', () => {
+test("M2: no lefthook dependency and a foreign pre-push in git's hooks dir: init proceeds, the hook is untouched and noted", () => {
 	const dir = plainRepo();
 	const mine = '#!/bin/sh\nmake check\n';
 	writeFileSync(join(dir, '.git/hooks/pre-push'), mine);

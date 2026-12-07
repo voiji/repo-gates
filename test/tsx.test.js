@@ -21,13 +21,7 @@ function host(files) {
 	writeFileSync(join(dir, 'package.json'), '{"name":"fx","version":"1.0.0"}\n');
 	mkdirSync(join(dir, 'scripts'));
 	cpSync(join(ROOT, 'payload/scripts/lib'), join(dir, 'scripts/lib'), { recursive: true });
-	for (const f of [
-		'check-mirrors.mjs',
-		'check-test-clones.mjs',
-		'check-type-laundering.mjs',
-		'test-clone-allowlist.json',
-		'type-laundering-allowlist.json',
-	]) {
+	for (const f of ['check-mirrors.mjs', 'check-test-clones.mjs', 'check-type-laundering.mjs', 'test-clone-allowlist.json', 'type-laundering-allowlist.json']) {
 		cpSync(join(ROOT, 'payload/scripts', f), join(dir, 'scripts', f));
 	}
 	symlinkSync(MODULES, join(dir, 'node_modules'));
@@ -131,8 +125,15 @@ test('mirrors reads an annotation documented in a JSDoc (in backticks, beside a 
 
 // oxc ends a `//` comment after its trailing spaces and tabs; the TypeScript parser read that comment as the
 // declaration's leading trivia all the same. A wrong path must stay UNRESOLVED PATH, not turn UNATTACHED.
-for (const [ws, wsName] of [[' ', 'a trailing space'], ['\t', 'a trailing tab'], [' \t ', 'spaces and a tab']]) {
-	for (const [eol, eolName] of [['\n', 'LF'], ['\r\n', 'CRLF']]) {
+for (const [ws, wsName] of [
+	[' ', 'a trailing space'],
+	['\t', 'a trailing tab'],
+	[' \t ', 'spaces and a tab'],
+]) {
+	for (const [eol, eolName] of [
+		['\n', 'LF'],
+		['\r\n', 'CRLF'],
+	]) {
 		test(`mirrors attaches a // annotation with ${wsName} after it (${eolName})`, { skip: SKIP }, () => {
 			const fn = 'export function original(x: number) { return x + 1; }';
 			const line = (target) => ['//', '@mirrors', `${target}${ws}`].join(' ');

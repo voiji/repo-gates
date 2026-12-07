@@ -26,10 +26,7 @@ for (const pm of ['pnpm', 'bun', 'yarn', 'npx']) {
 
 function scratch(pm, { lefthook = true, files = {} } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-pnpm-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...(lefthook ? { devDependencies: { lefthook: '2.1.12' } } : {}) }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...(lefthook ? { devDependencies: { lefthook: '2.1.12' } } : {}) }, null, 2));
 	writeFileSync(join(dir, 'eslint.config.js'), 'export default [];\n');
 	writeFileSync(join(dir, LOCKS[pm]), '');
 	for (const [p, body] of Object.entries(files)) {
@@ -44,8 +41,7 @@ function scratch(pm, { lefthook = true, files = {} } = {}) {
 	return dir;
 }
 
-const init = (cwd, ...args) =>
-	execFileSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${stubs}${delimiter}${process.env.PATH}` } });
+const init = (cwd, ...args) => execFileSync(process.execPath, [CLI, 'init', ...args], { cwd, encoding: 'utf8', env: { ...process.env, PATH: `${stubs}${delimiter}${process.env.PATH}` } });
 
 const NOTE = /ERR_PNPM_IGNORED_BUILDS/;
 const CHANGE = /pnpm-workspace\.yaml[^]*allowBuilds:\s+lefthook: false/;
@@ -136,13 +132,15 @@ test('a host without lefthook where bd owns the hooks path: the continuation lin
 	assert.match(out.split('\n').find((l) => l.includes('it refuses')) ?? '', /^ {9}it refuses/);
 });
 
-test('a bun host without lefthook where bd owns the hooks path: the note is the base installer\'s two lines, 6 spaces each', () => {
+test("a bun host without lefthook where bd owns the hooks path: the note is the base installer's two lines, 6 spaces each", () => {
 	const shim = (h) => `#!/usr/bin/env sh\n# --- BEGIN BEADS INTEGRATION v1.3.4 ---\nif command -v bd >/dev/null 2>&1; then\n  bd hooks run ${h} "$@"\nfi\n# --- END BEADS INTEGRATION v1.3.4 ---\n`;
 	const files = Object.fromEntries(['post-checkout', 'post-merge', 'pre-commit', 'pre-push', 'prepare-commit-msg'].map((h) => [`.beads/hooks/${h}`, shim(h)]));
 	const dir = scratch('bun', { lefthook: false, files });
 	git(dir, 'config', 'core.hooksPath', join(realpathSync(dir), '.beads/hooks'));
 	const out = init(dir, '--dry-run');
 	assert.ok(
-		out.includes("      bun add -D lefthook, then re-run repo-gates init. NOT `lefthook install`:\n      it refuses bd's hooks path, and with --force it renames bd's shims to .old, where they never run."),
+		out.includes(
+			"      bun add -D lefthook, then re-run repo-gates init. NOT `lefthook install`:\n      it refuses bd's hooks path, and with --force it renames bd's shims to .old, where they never run.",
+		),
 	);
 });

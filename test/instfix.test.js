@@ -15,10 +15,7 @@ const run = (cwd, ...a) => execFileSync(process.execPath, [CLI, ...a], { cwd, en
 
 function fixture({ pkg = {}, tsconfig = false } = {}) {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-fixhost-'));
-	writeFileSync(
-		join(dir, 'package.json'),
-		JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2),
-	);
+	writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fx', version: '1.0.0', scripts: { test: 'echo ok' }, ...pkg }, null, 2));
 	writeFileSync(join(dir, 'eslint.config.js'), 'export default [];\n');
 	if (tsconfig) writeFileSync(join(dir, 'tsconfig.json'), '{}\n');
 	git(dir, 'init', '-q');
@@ -51,11 +48,7 @@ test('tsconfig still derives tsc --noEmit, and a typecheck script still wins', (
 	assert.doesNotMatch(outB, /no type-check gate was derived/);
 });
 
-const DRIFT_FILES = [
-	'scripts/test-clone-allowlist.json',
-	'scripts/type-laundering-allowlist.json',
-	'scripts/lib/ts-decls.mjs',
-];
+const DRIFT_FILES = ['scripts/test-clone-allowlist.json', 'scripts/type-laundering-allowlist.json', 'scripts/lib/ts-decls.mjs'];
 
 test('without the oxc-parser package, --all copies no file of an absent gate and the note names only installed gates', () => {
 	const dir = fixture();

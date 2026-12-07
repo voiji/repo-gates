@@ -260,74 +260,78 @@ test('lane-pending inversion: a PENDING marker in a tracked lane doc is red; gre
 
 // --------------------------------------------- the real pre-merge-commit ---
 
-test('pre-merge-commit on a bd host (bd owns core.hooksPath, lefthook behind it): a merge landing an undone item is refused; a fix on the incoming branch merges', { skip: bdSkip(NO_LEFTHOOK) }, () => {
-	const dir = bdRepo();
-	bd(dir, 'hooks', 'install', '--beads');
-	assert.match(git(dir, 'config', '--get', 'core.hooksPath'), /\.beads\/hooks$/, 'bd owns the hooks path');
-	const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-	pkg.devDependencies = { lefthook: '^2.0.0' };
-	writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
-	mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true });
-	symlinkSync(join(UPSTREAM_MODULES, 'lefthook'), join(dir, 'node_modules/lefthook'));
-	symlinkSync('../lefthook/bin/index.js', join(dir, 'node_modules/.bin/lefthook'));
-	commitTracked(dir, 'host: lefthook, bd hooks');
+test(
+	'pre-merge-commit on a bd host (bd owns core.hooksPath, lefthook behind it): a merge landing an undone item is refused; a fix on the incoming branch merges',
+	{ skip: bdSkip(NO_LEFTHOOK) },
+	() => {
+		const dir = bdRepo();
+		bd(dir, 'hooks', 'install', '--beads');
+		assert.match(git(dir, 'config', '--get', 'core.hooksPath'), /\.beads\/hooks$/, 'bd owns the hooks path');
+		const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+		pkg.devDependencies = { lefthook: '^2.0.0' };
+		writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+		mkdirSync(join(dir, 'node_modules/.bin'), { recursive: true });
+		symlinkSync(join(UPSTREAM_MODULES, 'lefthook'), join(dir, 'node_modules/lefthook'));
+		symlinkSync('../lefthook/bin/index.js', join(dir, 'node_modules/.bin/lefthook'));
+		commitTracked(dir, 'host: lefthook, bd hooks');
 
-	const r = init(dir, ['--with-board']);
-	assert.equal(r.status, 0, r.out);
-	assert.match(r.out, /\+ \.beads\/hooks\/pre-merge-commit \(lefthook pre-merge-commit\)/, 'bd has no pre-merge-commit shim: ours is the hook itself');
-	git(dir, 'add', '-A');
-	const c = run(dir, 'git', ['commit', '-q', '-m', 'install repo-gates']);
-	assert.equal(c.status, 0, c.out);
+		const r = init(dir, ['--with-board']);
+		assert.equal(r.status, 0, r.out);
+		assert.match(r.out, /\+ \.beads\/hooks\/pre-merge-commit \(lefthook pre-merge-commit\)/, 'bd has no pre-merge-commit shim: ours is the hook itself');
+		git(dir, 'add', '-A');
+		const c = run(dir, 'git', ['commit', '-q', '-m', 'install repo-gates']);
+		assert.equal(c.status, 0, c.out);
 
-	/** Commit `item` as the report on a new branch off main, add one commit to
-	 *  main so the merge is a real three-way merge, then merge through the hooks. */
-	let n = 0;
-	const mergeReport = (item, { extraSideCommit = false } = {}) => {
-		const side = `lane/r${++n}`;
-		gitq(dir, 'checkout', '-q', '-b', side, 'main');
-		let fix = null;
-		if (extraSideCommit) {
-			write(dir, `fix${n}.txt`, 'the fix\n');
-			commitPaths(dir, 'the fix', `fix${n}.txt`);
-			fix = git(dir, 'rev-parse', 'HEAD');
-		}
-		write(dir, REPORT, report(item(fix)));
-		commitPaths(dir, 'the report', REPORT);
+		/** Commit `item` as the report on a new branch off main, add one commit to
+		 *  main so the merge is a real three-way merge, then merge through the hooks. */
+		let n = 0;
+		const mergeReport = (item, { extraSideCommit = false } = {}) => {
+			const side = `lane/r${++n}`;
+			gitq(dir, 'checkout', '-q', '-b', side, 'main');
+			let fix = null;
+			if (extraSideCommit) {
+				write(dir, `fix${n}.txt`, 'the fix\n');
+				commitPaths(dir, 'the fix', `fix${n}.txt`);
+				fix = git(dir, 'rev-parse', 'HEAD');
+			}
+			write(dir, REPORT, report(item(fix)));
+			commitPaths(dir, 'the report', REPORT);
+			gitq(dir, 'checkout', '-q', 'main');
+			write(dir, `main${n}.txt`, 'main moves\n');
+			commitPaths(dir, 'main moves', `main${n}.txt`);
+			const before = git(dir, 'rev-parse', 'HEAD');
+			const m = run(dir, 'git', ['merge', '--no-ff', '-m', `merge ${side}`, side]);
+			const parents = git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length - 1;
+			if (m.status !== 0) gitq(dir, 'merge', '--abort');
+			return { m, parents, before, after: git(dir, 'rev-parse', 'HEAD'), fix };
+		};
+
+		const refused = mergeReport(() => 'The cache is never evicted under memory pressure.');
+		assert.notEqual(refused.m.status, 0, refused.m.out);
+		assert.match(refused.m.out, /review-undone/);
+		assert.match(refused.m.out, /docs\/reviews\/cache-review\.md:7 {2}UNDISPOSED undone item/);
+		assert.equal(refused.after, refused.before, 'no merge commit was made');
+
+		// The MERGE arm: the cited fix is reachable only from the incoming parent.
+		// git writes no MERGE_HEAD before pre-merge-commit on a clean merge; the
+		// gate learns the other parent from GITHEAD_<sha>, through bd's hooks dir
+		// and lefthook, or this merge would be refused for a true claim.
+		const merged = mergeReport((fix) => `Eviction. -> fixed: ${fix}`, { extraSideCommit: true });
+		assert.equal(merged.m.status, 0, merged.m.out);
+		assert.equal(merged.parents, 2, 'git merge itself made the two-parent commit');
+		assert.match(merged.m.out, /review-undone/, 'the job ran');
+		const onMain = run(dir, 'git', ['merge-base', '--is-ancestor', merged.fix, merged.before]);
+		assert.equal(onMain.status, 1, 'premise: the fix was not on main before the merge');
+
+		// And a fix on NEITHER side is still refused mid-merge.
+		gitq(dir, 'checkout', '-q', '-b', 'third', 'main~1');
+		write(dir, 'third.txt', 'on neither side\n');
+		commitPaths(dir, 'third', 'third.txt');
+		const third = git(dir, 'rev-parse', 'HEAD');
 		gitq(dir, 'checkout', '-q', 'main');
-		write(dir, `main${n}.txt`, 'main moves\n');
-		commitPaths(dir, 'main moves', `main${n}.txt`);
-		const before = git(dir, 'rev-parse', 'HEAD');
-		const m = run(dir, 'git', ['merge', '--no-ff', '-m', `merge ${side}`, side]);
-		const parents = git(dir, 'rev-list', '--parents', '-n', '1', 'HEAD').split(' ').length - 1;
-		if (m.status !== 0) gitq(dir, 'merge', '--abort');
-		return { m, parents, before, after: git(dir, 'rev-parse', 'HEAD'), fix };
-	};
-
-	const refused = mergeReport(() => 'The cache is never evicted under memory pressure.');
-	assert.notEqual(refused.m.status, 0, refused.m.out);
-	assert.match(refused.m.out, /review-undone/);
-	assert.match(refused.m.out, /docs\/reviews\/cache-review\.md:7 {2}UNDISPOSED undone item/);
-	assert.equal(refused.after, refused.before, 'no merge commit was made');
-
-	// The MERGE arm: the cited fix is reachable only from the incoming parent.
-	// git writes no MERGE_HEAD before pre-merge-commit on a clean merge; the
-	// gate learns the other parent from GITHEAD_<sha>, through bd's hooks dir
-	// and lefthook, or this merge would be refused for a true claim.
-	const merged = mergeReport((fix) => `Eviction. -> fixed: ${fix}`, { extraSideCommit: true });
-	assert.equal(merged.m.status, 0, merged.m.out);
-	assert.equal(merged.parents, 2, 'git merge itself made the two-parent commit');
-	assert.match(merged.m.out, /review-undone/, 'the job ran');
-	const onMain = run(dir, 'git', ['merge-base', '--is-ancestor', merged.fix, merged.before]);
-	assert.equal(onMain.status, 1, 'premise: the fix was not on main before the merge');
-
-	// And a fix on NEITHER side is still refused mid-merge.
-	gitq(dir, 'checkout', '-q', '-b', 'third', 'main~1');
-	write(dir, 'third.txt', 'on neither side\n');
-	commitPaths(dir, 'third', 'third.txt');
-	const third = git(dir, 'rev-parse', 'HEAD');
-	gitq(dir, 'checkout', '-q', 'main');
-	const neither = mergeReport(() => `Eviction. -> fixed: ${third}`);
-	assert.notEqual(neither.m.status, 0, neither.m.out);
-	assert.match(neither.m.out, /claimed FIXED at a commit HEAD cannot reach/);
-	assert.equal(neither.after, neither.before);
-});
+		const neither = mergeReport(() => `Eviction. -> fixed: ${third}`);
+		assert.notEqual(neither.m.status, 0, neither.m.out);
+		assert.match(neither.m.out, /claimed FIXED at a commit HEAD cannot reach/);
+		assert.equal(neither.after, neither.before);
+	},
+);

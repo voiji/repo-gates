@@ -107,10 +107,7 @@ test('prose with a deferral word is still red, on its own line and on the line o
 
 test('a deferral with a condition on the line of a path entry stays green', skip, () => {
 	const dir = installedHost();
-	writeFileSync(
-		join(dir, '.oxlintrc.json'),
-		pasted(dir).replace('"scripts/check-parked-items.mjs",', '"scripts/check-parked-items.mjs", "TODO PARKED[after:2099-01-01] a dated deferral",'),
-	);
+	writeFileSync(join(dir, '.oxlintrc.json'), pasted(dir).replace('"scripts/check-parked-items.mjs",', '"scripts/check-parked-items.mjs", "TODO PARKED[after:2099-01-01] a dated deferral",'));
 	commit(dir, 'a conditioned deferral');
 	const g = gate(dir);
 	assert.equal(g.status, 0, g.out);
