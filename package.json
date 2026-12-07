@@ -1,17 +1,17 @@
 {
 	"name": "repo-gates",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "One command to add a stamp-based pre-push gate, a merge-commit hook, and the process spine that goes with them, to any JS/TS repo.",
 	"type": "module",
 	"license": "MIT",
-	"author": "Wojciech Poroslo",
+	"author": "voiji",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/wporoslo/repo-gates.git"
+		"url": "git+https://github.com/voiji/repo-gates.git"
 	},
-	"homepage": "https://github.com/wporoslo/repo-gates#readme",
+	"homepage": "https://github.com/voiji/repo-gates#readme",
 	"bugs": {
-		"url": "https://github.com/wporoslo/repo-gates/issues"
+		"url": "https://github.com/voiji/repo-gates/issues"
 	},
 	"bin": {
 		"repo-gates": "bin/repo-gates.js"

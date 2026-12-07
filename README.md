@@ -17,13 +17,13 @@ The npm package holds the latest release. To run the latest commit instead, run 
 Fetch it with npm:
 
 ```sh
-npx --package=git+https://github.com/wporoslo/repo-gates.git repo-gates init
+npx --package=git+https://github.com/voiji/repo-gates.git repo-gates init
 ```
 
 Or clone it and run the file:
 
 ```sh
-git clone https://github.com/wporoslo/repo-gates.git ~/repo-gates
+git clone https://github.com/voiji/repo-gates.git ~/repo-gates
 REPO_GATES=~/repo-gates
 node "$REPO_GATES/bin/repo-gates.js" init
 ```
@@ -571,7 +571,7 @@ The skill ships no script of its own. It reads the inversion recipes from `paylo
 The skill needs a git clone of this repository, not the npm package. Its first step runs `git` on the checkout to make sure that the payload is a committed one. The package ships `bin/`, `lib/` and `payload/` only. Clone the repository, then link the skill and do not copy it. Both tools then read the copy in the clone, and an edit needs no re-copy. `REPO_GATES` is the path of your clone:
 
 ```sh
-git clone https://github.com/wporoslo/repo-gates.git "$REPO_GATES"
+git clone https://github.com/voiji/repo-gates.git "$REPO_GATES"
 mkdir -p ~/.agents/skills ~/.claude/skills
 ln -sfn "$REPO_GATES/skill/setup-gates" ~/.agents/skills/setup-gates   # pi reads this
 ln -sfn ~/.agents/skills/setup-gates ~/.claude/skills/setup-gates      # Claude Code reads this
