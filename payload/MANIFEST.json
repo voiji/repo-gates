@@ -110,6 +110,15 @@
 		}
 	},
 	{
+		"payload": "scripts/check-docledger.mjs",
+		"layer": "core",
+		"gate": true,
+		"prove": {
+			"plant": "with --with-docledger and refs/remotes/origin/HEAD set, a stub docledger-check first on PATH that exits 1, as docledger does for a blocking finding, no receipt or a stale receipt (test/docledger.test.js)",
+			"expectRed": "docledger: FAIL, docledger-check --verify-receipt exited 1."
+		}
+	},
+	{
 		"payload": "scripts/check-e2e-freshness.mjs",
 		"layer": "lanes-e2e",
 		"gate": true,

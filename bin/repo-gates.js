@@ -122,10 +122,16 @@ Options:
                       scripts/gates.sh (the first three need the typescript
                       package importable; breakpoints does not), and the
                       baseline-commits gate that guards their baselines
+  --with-docledger    scripts/check-docledger.mjs + a docledger gate row that runs
+                      \`docledger-check --verify-receipt --base <ref>\` (never a
+                      model). The base is env DOCLEDGER_BASE, else origin's HEAD
+                      branch. It reads skip where docledger-check is not on PATH,
+                      and is a CI skip. Once the script is on disk, a re-run
+                      keeps the row without the flag. --all does not add it
   --with-verify-owed  .claude/hooks/block-owed-verification.sh + a PreToolUse hook
                       (--with-ai installs it too; this flag installs it alone)
   --all               every layer whose prerequisite is present, plus drift and
-                      verify-owed; one line for each layer left out and why
+                      verify-owed (not docledger); one line for each layer left out and why
   --no-ai             accepted so old commands run; changes nothing (ai is off by
                       default), removes nothing, and leaves the ai files of a host
                       that has them as they are on that run
@@ -223,12 +229,14 @@ const heldSection = (() => {
 	const b = text.indexOf(MARKER[1], a);
 	return a >= 0 && b > a ? text.slice(a, b) : '';
 })();
-const layers = resolveLayers({ lanes: has('--with-lanes'), board: has('--with-board'), ai: has('--with-ai'), noAi: has('--no-ai'), all }, d, root, heldSection);
+const layers = resolveLayers({ lanes: has('--with-lanes'), board: has('--with-board'), ai: has('--with-ai'), docledger: has('--with-docledger'), noAi: has('--no-ai'), all }, d, root, heldSection);
 if (layers.refusal) refuse(layers.refusalCode, layers.refusal);
 opts.lanes = layers.lanes;
 opts.laneParts = layers.laneParts;
 opts.board = layers.board;
 opts.ai = layers.ai;
+// The docledger row: --with-docledger, or its script already on disk. Never --all (lib/layers.js says why).
+opts.docledger = layers.docledger;
 // The hook follows the ai layer or its own flag (and --all); it no longer rides a default.
 opts.verifyOwed = all || has('--with-verify-owed') || layers.ai;
 
@@ -476,10 +484,21 @@ if (gatesShExisted && !opts.force) {
 		);
 	}
 	if (merged.held.length) {
+		// The exact entries for each held row: --plan-json `gates` carries no CI skip reason, so this note is where it is written.
+		const entries = merged.held.map((name) => {
+			const g = gates.find((x) => x.name === name);
+			return (
+				`\n      ${name}: NAMES gets ${name}, CMDS gets "${g.cmd}"` +
+				(g.ciSkip ? `,\n        CI_SKIP_NAMES gets ${name}, and CI_SKIP_WHY gets, at the same position:\n        "${g.ciSkip}"` : '') +
+				(g.bg ? `,\n        and BG_ROW names ${name}` : '')
+			);
+		});
 		notes.push(
 			`scripts/gates.sh lacks ${merged.held.join(', ')}, and this run did NOT add ${merged.held.length > 1 ? 'them' : 'it'}:\n` +
 				'    such a row also needs an entry in CI_SKIP_NAMES/CI_SKIP_WHY or BG_ROW. Add it by hand, or\n' +
-				'    re-run with --force, which rewrites every installed file from the payload.',
+				'    re-run with --force, which rewrites every installed file from the payload.' +
+				'\n    Each name in NAMES and its command in CMDS sit at the same index:' +
+				entries.join(''),
 		);
 	}
 }
@@ -929,6 +948,23 @@ if (opts.drift) {
 			'    reads as an ADD against an empty file, so the first write needs\n' +
 			'    --raise-baseline), then commit the seed.' +
 			(d.driftParser.on ? ' `mirrors` has no baseline and\n    needs no seed; it holds whatever `@mirrors` annotations already exist.' : ''),
+	);
+}
+
+// --- the docledger row: --with-docledger, or already on disk (lib/layers.js) ---
+// One script and the git helper it imports: it runs `docledger-check --verify-receipt --base <ref>` and never reads the receipt itself.
+if (opts.docledger) {
+	copy('scripts/check-docledger.mjs', 'scripts/check-docledger.mjs');
+	copy('scripts/lib/git-env.mjs', 'scripts/lib/git-env.mjs');
+	notes.push(
+		'docledger: the docledger row runs `docledger-check --verify-receipt --base <ref>`. It never calls a model.\n' +
+			'    The base is DOCLEDGER_BASE (a full ref) when it is set, else refs/remotes/origin/HEAD. With neither\n' +
+			'    the row fails: run `git remote set-head origin --auto`, or set DOCLEDGER_BASE.\n' +
+			'    It passes when the receipt that the last docledger model run wrote in this worktree has no\n' +
+			'    blocking finding left. It fails with no receipt, with a stale one, or when docledger cannot run.\n' +
+			'    Its message names the command to run. Without `docledger-check` on PATH the row reads `skip`\n' +
+			'    (run `bun link` in the docledger repo). It is skipped in CI by name, with its reason in\n' +
+			'    scripts/gates.sh: a runner has no receipt and no signed-in claude.',
 	);
 }
 

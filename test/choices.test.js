@@ -73,7 +73,7 @@ const VT = { devDependencies: { vitest: '5.0.0' } };
 
 /** Host shapes: the host, whether a `bd` is on PATH, and the layers inferred on with the evidence that decided each. */
 const SHAPES = {
-	bare: { make: () => host(), bd: false, on: {}, off: ['lanes', 'board', 'ai', 'drift'] },
+	bare: { make: () => host(), bd: false, on: {}, off: ['lanes', 'board', 'ai', 'drift', 'docledger'] },
 	playwright: { make: () => host({ pkg: PW }), bd: false, on: { lanes: '@playwright/test dependency' } },
 	'playwright config file': { make: () => host({ files: { 'playwright.config.ts': 'export default {};\n' } }), bd: false, on: { lanes: 'playwright.config.ts' } },
 	'oxlint without its plugin': { make: () => host({ pkg: { devDependencies: { oxlint: '1.82.0' } } }), bd: false, on: {} },
@@ -133,6 +133,7 @@ for (const [name, shape] of Object.entries(SHAPES)) {
 			ai: /^ai: (installed|kept)/.test(line('ai:')),
 			// drift has no layer line: its guard test is written, or kept ("exists"), only when the layer is on.
 			drift: dry.stdout.includes('tests/drift-referents.test.ts'),
+			docledger: /^docledger: (installed|kept)/.test(line('docledger:')),
 		};
 		for (const layer of LAYERS) assert.equal(onInReport[layer], json.inferred[layer].on, `${layer}: --dry-run on ${flags.join(' ') || '(no flag)'}`);
 		// The same flags, as a plan: the resolved layers are the inferred ones.
@@ -781,7 +782,7 @@ test('L2: the skill shows a kept layer as kept, does not offer it, takes inferre
 	// The skill reads the field, so it is in a real object.
 	assert.ok('removable' in plan(host()).json.layers.lanes);
 	// N2 (re-audit): the step 2 table, the first place the owner sees a layer, marks a kept layer by the field.
-	const row = flat(/- each layer, `lanes`, `board`, `ai` and `drift`[\s\S]*?(?=\n- each missing package)/.exec(SKILL)[0]);
+	const row = flat(/- each layer, `lanes`, `board`, `ai`, `drift` and `docledger`[\s\S]*?(?=\n- each missing package)/.exec(SKILL)[0]);
 	assert.match(row, /`layers\.<name>\.removable` false[^;]*mark it "kept"/);
 });
 

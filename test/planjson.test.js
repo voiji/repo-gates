@@ -122,12 +122,13 @@ test('shape: schema 3 and every required key, on a bare host', () => {
 	assert.equal(json.detected.vitest, false);
 	for (const v of Object.values(json.detected)) assert.ok(['boolean', 'string', 'object'].includes(typeof v));
 
-	assert.deepEqual(Object.keys(json.layers), ['lanes', 'board', 'ai', 'drift']);
+	assert.deepEqual(Object.keys(json.layers), ['lanes', 'board', 'ai', 'drift', 'docledger']);
 	for (const [name, flag] of [
 		['lanes', '--with-lanes'],
 		['board', '--with-board'],
 		['ai', '--with-ai'],
 		['drift', '--with-drift'],
+		['docledger', '--with-docledger'],
 	]) {
 		const l = json.layers[name];
 		assert.equal(l.flag, flag);
@@ -270,7 +271,7 @@ for (const [shape, make] of Object.entries(SHAPES)) {
 				want.hostFiles,
 				`host-file lines, ${flags}`,
 			);
-			const layerLines = ['lanes', 'board', 'ai'].map((k) => json.json.layers[k].line);
+			const layerLines = ['lanes', 'board', 'ai', 'docledger'].map((k) => json.json.layers[k].line);
 			assert.deepEqual(want.layers, ['core: installed', ...layerLines], `layers, ${flags}`);
 			assert.equal(
 				json.json.source.line,

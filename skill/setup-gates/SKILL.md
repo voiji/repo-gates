@@ -208,7 +208,7 @@ from the step 1b object.
 **The table.** Show the owner one table, from the objects, before the question:
 
 - the tools detected: the true names of `detected`;
-- each layer, `lanes`, `board`, `ai` and `drift`: inferred on or off
+- each layer, `lanes`, `board`, `ai`, `drift` and `docledger`: inferred on or off
   (`inferred.<name>.on`) and the evidence that decided it
   (`inferred.<name>.evidence`: a file, a dependency, or the missing fact). Core is always
   on. A layer on disk is on, and a re-run keeps it. A layer with `layers.<name>.removable` false is on
@@ -229,6 +229,17 @@ from the step 1b object.
   `hostChoices.unused` lists the answers no row reads, and `hostChoices.unusedWhy` gives the reason for
   each, in one line. Show that line beside the answer. An answer for `typescript` is from an older
   repo-gates, whose drift row was `typescript`: it does not answer the `oxc-parser` row.
+- the `docledger` layer, with what it needs on the machine. It adds one gate row, `docledger`, that runs
+  `docledger-check --verify-receipt --base <ref>` and never calls a model. The base is `DOCLEDGER_BASE` when
+  it is set, else `refs/remotes/origin/HEAD`. If the host has no origin HEAD, say that the row fails until
+  the owner runs `git remote set-head origin --auto` or sets `DOCLEDGER_BASE`. The machine needs two things.
+  First, `docledger-check` on PATH: docledger's package.json declares that bin, and it must be linked onto
+  PATH. Second, a signed-in `claude` for the docledger model run that writes the receipt. Each model run
+  costs money. A change with something to review fails the row until such a run leaves a receipt with no
+  blocking finding in the worktree. An empty change passes. Without `docledger-check` on PATH the row reads
+  `skip`. It is skipped in CI.
+  The installer never infers it on (owner ruling 2026-12-06). It is on only in three cases: the owner picks it,
+  `.repo-gates.json` says `on`, or it is on disk already.
 
 **The question.** Ask one question, with two answers: "Install inferred plan" or "Choose each
 option". In Claude Code, ask it with the AskUserQuestion tool. Elsewhere, ask the same question in
@@ -243,9 +254,11 @@ plain text and wait for the answer.
 - **Choose each option.** Picked mode is one set of checkboxes, asked at once: in Claude Code, ONE
   AskUserQuestion call that holds every question below, each with `multiSelect` true. Elsewhere, one
   plain-text checklist with the same groups, and wait for the answer.
-  1. The layers `lanes`, `board`, `ai` and `drift`. Write "(inferred on)" or "(inferred off)" in each label, because
+  1. The layers `lanes`, `board`, `ai`, `drift` and `docledger`. Write "(inferred on)" or "(inferred off)" in each label, because
      a checkbox cannot start ticked. A layer with `layers.<name>.removable` false is on disk. The installer never
-     removes one, so the table shows it as kept, and the question does not offer it.
+     removes one, so the table shows it as kept, and the question does not offer it. A question holds four
+     options at most, and the layers are five. So ask `docledger` as a question of its own, and the other
+     layers as one question.
   2. The missing packages of the offer object, in its order, in groups of at most four, one question per group.
      The label of an option is the `id`, followed by the layers in brackets where `layers` is not empty
      ("vitest (drift)"). The description is the `part`, what comes back with it, and the `command`, or
@@ -253,8 +266,8 @@ plain text and wait for the answer.
 
   An AskUserQuestion question needs two to four options. A group, or the layer question, with only one
   option: ask it as a question that is not multi-select, with the two answers "Install <id>" (or "On") and
-  "Skip <id>" (or "Off"). A layer question with no option left: leave it out. More than three package
-  groups: ask the rest in a second call.
+  "Skip <id>" (or "Off"). A layer question with no option left: leave it out. One call holds four questions at
+  most, and the layer questions count among them. Ask the package groups that do not fit in a second call.
 
   A ticked package is `install`, an unticked one is `skip` (skip part: the part it brings back stays out). The
   owner can write "I will do it myself" for a package in the free-text answer: that is `self`. A ticked package
