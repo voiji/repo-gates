@@ -74,7 +74,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { writeDecision } from './lib/ratchet.mjs';
+import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 import { isTestFile } from './lib/repo-root.mjs';
 import { bodyOf, declarationsOf, parse, ROOT, trackedFiles } from './lib/ts-decls.mjs';
 
@@ -156,14 +156,34 @@ for (const [body, members] of families) {
 // comment in check-breakpoints.mjs. A repo with no duplicated test helpers at
 // all (a small or disciplined test tree) is not a broken scanner; a seeded
 // repo whose families all vanish in one commit almost certainly is.
-if (familyCount === 0 && Object.keys(allow.perLabel).length > 0) {
+//
+// THE COST, stated: a seeded allowlist whose every family was really collapsed meets
+// this die too, and that is the outcome the ratchet exists to drive. The way out is
+// explicit, on a clean tree, with the reason written into the allowlist's `note`:
+//
+//     node scripts/check-test-clones.mjs --write --accept-empty="<why>"
+const EMPTY_FLAG = '--accept-empty';
+const emptyReason = acceptEmptyReason(process.argv, {
+	flag: EMPTY_FLAG,
+	why: 'no test clone is left',
+	recordedIn: ALLOWLIST,
+});
+if (emptyReason !== null && familyCount > 0) {
+	console.error(`${EMPTY_FLAG} is for a scan that found ZERO duplicate declarations, and this one found ${familyCount} families.`);
+	process.exit(1);
+}
+if (familyCount === 0 && Object.keys(allow.perLabel).length > 0 && emptyReason === null) {
 	console.error('check-test-clones is BROKEN — ZERO duplicate declarations found under the test tree.');
 	console.error('');
 	console.error('Either the AST shape changed, the walk stopped walking, or the test tree');
 	console.error('moved. "Found none" must never read as "found no problem".');
+	console.error('');
+	console.error('If every family really was collapsed, say so out loud, on a clean tree:');
+	console.error(`    node scripts/check-test-clones.mjs --write ${EMPTY_FLAG}="<reason>"`);
+	console.error(`The reason is recorded in the \`note\` field of ${ALLOWLIST}.`);
 	process.exit(1);
 }
-if (familyCount === 0) {
+if (familyCount === 0 && emptyReason === null) {
 	console.log(`test clones: 0 duplicate declarations found among ${scanned} scanned — nothing to hold yet.`);
 	// Nothing was compared with the allowlist, so this run must not read as `ok`
 	// in scripts/gates.sh: a `SKIP: ` last line is a `skip` row there.
@@ -190,21 +210,16 @@ const decision = writeDecision({
 if (decision.write) {
 	const perLabel = {};
 	for (const [key, n] of [...counted].sort()) perLabel[key] = n;
-	writeFileSync(
-		join(ROOT, ALLOWLIST),
-		`${JSON.stringify(
-			{
-				_: allow._,
-				baselineTotal: total,
-				baselineFamilies: familyCount,
-				baselineCommit: decision.stamp,
-				minBody: MIN_BODY,
-				perLabel,
-			},
-			null,
-			'\t',
-		)}\n`,
-	);
+	const record = {
+		_: allow._,
+		baselineTotal: total,
+		baselineFamilies: familyCount,
+		baselineCommit: decision.stamp,
+		minBody: MIN_BODY,
+	};
+	if (emptyReason !== null) record.note = `${EMPTY_FLAG}: ${emptyReason}`;
+	record.perLabel = perLabel;
+	writeFileSync(join(ROOT, ALLOWLIST), `${JSON.stringify(record, null, '\t')}\n`);
 	console.log(`wrote ${ALLOWLIST}: ${total} excess copies in ${familyCount} families.`);
 	process.exit(0);
 }

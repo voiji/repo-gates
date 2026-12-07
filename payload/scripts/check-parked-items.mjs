@@ -71,7 +71,7 @@ import { BOARD_SNAPSHOT, MAIN_BRANCH, parseSnapshot, snapshotRemedy } from './li
 import { git, headBranch, repoRoot } from './lib/git-env.mjs';
 import { classifyBoard, makeEvaluator, parseCondition } from './lib/parked-evaluate.mjs';
 import { selfCheck } from './lib/parked-selfcheck.mjs';
-import { writeDecision } from './lib/ratchet.mjs';
+import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 
 const ROOT = repoRoot();
 
@@ -438,22 +438,16 @@ const board = classifyBoard(snapshot.records);
 // on a clean tree. The reason is required and is written into the baseline's
 // `note` field, so the diff that empties the board carries its own review.
 const EMPTY_FLAG = '--accept-empty-board';
-const emptyArg = process.argv.find((a) => a === EMPTY_FLAG || a.startsWith(`${EMPTY_FLAG}=`));
-const emptyReason = emptyArg === undefined ? null : emptyArg.slice(EMPTY_FLAG.length + 1).trim();
-if (emptyArg !== undefined && !process.argv.includes('--write')) {
-	console.error(`${EMPTY_FLAG} qualifies \`--write\`; it does nothing on its own.`);
-	process.exit(1);
-}
-if (emptyArg !== undefined && !emptyReason) {
-	console.error(`${EMPTY_FLAG} needs a reason, written ${EMPTY_FLAG}="<why the board is empty>".`);
-	console.error('It is recorded in the `note` field of the board baseline.');
-	process.exit(1);
-}
-if (emptyArg !== undefined && board.openRows > 0) {
+const emptyReason = acceptEmptyReason(process.argv, {
+	flag: EMPTY_FLAG,
+	why: 'the board is empty',
+	recordedIn: 'the board baseline',
+});
+if (emptyReason !== null && board.openRows > 0) {
 	console.error(`${EMPTY_FLAG} is for an EMPTY board, and ${BOARD} holds ${board.openRows} open row(s).`);
 	process.exit(1);
 }
-const acceptEmpty = emptyArg !== undefined;
+const acceptEmpty = emptyReason !== null;
 if (board.openRows === 0 && baseline.openRows > 0 && !acceptEmpty) {
 	console.error(`check-parked-items is BROKEN — ${BOARD} holds 0 open rows.`);
 	console.error('');

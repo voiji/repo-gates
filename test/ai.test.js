@@ -27,7 +27,7 @@ const UPSTREAM_TERMS = /\bpdf\b|libpdf|edit-text|glyph|superpowers|save==live|se
 const cleanEnv = (extra = {}) => {
 	const env = { ...bdEnv(), BD_NON_INTERACTIVE: '1' };
 	for (const k of Object.keys(env)) {
-		if (/^(BEADS_|BD_ACTOR$|BOARD_SYNC_|GIT_DIR$|GIT_WORK_TREE$|GIT_INDEX_FILE$|CLAUDE_PROJECT_DIR$)/.test(k)) delete env[k];
+		if (/^(BEADS_|BD_ACTOR$|BOARD_SYNC_|GIT_DIR$|GIT_WORK_TREE$|GIT_INDEX_FILE$|CLAUDE_PROJECT_DIR$|CLAUDE_CONFIG_DIR$)/.test(k)) delete env[k];
 	}
 	delete env.HOOK_RECEIPTS_CUTOFF;
 	delete env.PUBLISHED_REF;
@@ -107,6 +107,17 @@ test('fresh host: settings.json gets the verify-owed hook, the four skills land,
 	assert.match(r.out, /Memory seed NOT written/);
 	assert.match(r.out, new RegExp(`~/\\.claude/projects/${git(dir, 'rev-parse', '--show-toplevel').replace(/[^A-Za-z0-9]/g, '-')}/memory/`));
 	assert.match(r.out, /payload\/memory\/MEMORY\.md/);
+});
+
+test('the memory note names CLAUDE_CONFIG_DIR where it is set: a second config directory keeps its memory there', () => {
+	const dir = host();
+	const config = mkdtempSync(join(tmpdir(), 'rg-ai-config-'));
+	const r = spawnSync(process.execPath, [CLI, 'init', '--with-ai'], { cwd: dir, encoding: 'utf8', env: cleanEnv({ CLAUDE_CONFIG_DIR: config }) });
+	assert.equal(r.status, 0, r.stdout + r.stderr);
+	const slug = git(dir, 'rev-parse', '--show-toplevel').replace(/[^A-Za-z0-9]/g, '-');
+	assert.ok(r.stdout.includes(`${config}/projects/${slug}/memory/`), r.stdout);
+	assert.doesNotMatch(r.stdout, /~\/\.claude\/projects/);
+	assert.equal(existsSync(join(config, 'projects')), false, 'nothing is written there: the skill places the seed');
 });
 
 test('the process section: no board text without the board layer, no lane text without lanes, no marker left', () => {

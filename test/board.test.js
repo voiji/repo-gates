@@ -348,3 +348,25 @@ test('board layer on a host whose core.hooksPath bd owns: bd\'s hooks are left b
 	assert.match(g.out, /board-sync\s+ok/);
 	assert.match(g.out, /parked-items\s+skip/);
 });
+
+test('baseline-commits inversion on a board host without drift: a review-undone stamp dissolved by a squash merge is red; a re-stamp is green', { skip: bdSkip() }, () => {
+	// The prove.md plant for a host that has no breakpoints baseline (the drift layer): the board layer's own ratchet.
+	const { dir } = installed();
+	assert.ok(!existsSync(join(dir, 'scripts/breakpoint-baseline.json')), 'no drift layer here');
+	git(dir, 'checkout', '-q', '-b', 'feature');
+	git(dir, 'commit', '-q', '--allow-empty', '-m', 'measure here');
+	const seed = node(dir, 'scripts/check-review-undone.mjs', '--write', '--raise-baseline');
+	assert.equal(seed.status, 0, seed.out);
+	commitAll(dir, 'seed the review-undone baseline');
+	git(dir, 'checkout', '-q', 'main');
+	git(dir, 'merge', '-q', '--squash', 'feature');
+	git(dir, 'commit', '-qm', 'feature (squashed)');
+	const red = node(dir, 'scripts/check-baseline-commits.mjs');
+	assert.equal(red.status, 1, red.out);
+	assert.match(red.out, /review-undone-baseline\.json baselineCommit = [0-9a-f]+ — EXISTS but is NOT REACHABLE from HEAD/);
+	const restamp = node(dir, 'scripts/check-review-undone.mjs', '--write');
+	assert.equal(restamp.status, 0, restamp.out);
+	commitAll(dir, 're-stamp on the merged tree');
+	const green = node(dir, 'scripts/check-baseline-commits.mjs');
+	assert.equal(green.status, 0, green.out);
+});

@@ -353,14 +353,20 @@ test('oxlint seen only by its .oxlintrc.json, with no dependency: still a lint r
 	assert.match(block(yml(dir), 'pre-merge-commit'), /^ {4}lint:\n {6}run: npx oxlint --deny-warnings$/m);
 });
 
-test('the anti-slop setup gets slop-check and no second oxlint row; an oxlint config that does not load the plugin is a plain host', () => {
+test('the anti-slop setup gets slop-check, plus plain oxlint where nothing else lints; an oxlint config that does not load the plugin is a plain host', () => {
+	// `slop-check` is bare `oxlint`, which exits 0 on every default rule, and no merge job runs it: alone, nothing lints that can go red.
 	const slop = host({ oxlint: '1.82.0', '@oxlint/plugins': '1.82.0' });
 	const out = init(slop);
-	assert.deepEqual(gateNames(slop), ['slop-check', 'ci-skips', 'test']);
-	assert.ok(!gateCmds(slop).some((c) => /--deny-warnings/.test(c)));
-	assert.doesNotMatch(yml(slop), /--deny-warnings|^ {4}oxlint:/m, 'no plain oxlint fixer or job beside the slop command');
+	assert.deepEqual(gateNames(slop), ['slop-check', 'oxlint-check', 'ci-skips', 'test']);
 	assert.match(yml(slop), /^ {4}slop:\n {6}run: npx oxlint$/m, 'the slop command is byte for byte what it was');
-	assert.match(out, /No biome or eslint detected \(oxlint is, but no merge hook runs it\)/, 'the merge hook still lints nothing here: said so');
+	assert.match(yml(slop), /^ {4}oxlint:\n {6}run: npx oxlint --fix /m, 'the plain fixer beside it');
+	assert.match(block(yml(slop), 'pre-merge-commit'), /^ {4}lint:\n {6}run: npx oxlint --deny-warnings$/m, 'the merge hook lints');
+	assert.doesNotMatch(out, /No (biome or eslint|linter) detected/);
+	// Beside eslint, eslint is the linter: no second oxlint row next to slop-check.
+	const withEslint = host({ oxlint: '1.82.0', '@oxlint/plugins': '1.82.0', eslint: '9.0.0' });
+	init(withEslint);
+	assert.deepEqual(gateNames(withEslint), ['slop-check', 'lint-check', 'ci-skips', 'test']);
+	assert.ok(!gateCmds(withEslint).some((c) => /--deny-warnings/.test(c)));
 
 	const mine = host({ oxlint: '1.82.0', '@oxlint/plugins': '1.82.0' }, { '.oxlintrc.json': '{"rules":{"no-debugger":"error"}}\n' });
 	init(mine);
@@ -372,13 +378,16 @@ test('the anti-slop setup gets slop-check and no second oxlint row; an oxlint co
 	assert.deepEqual(JSON.parse(edited).rules, { 'no-debugger': 'error' });
 });
 
-test('no tool detected: no formatter or oxlint row, fixer or merge job', () => {
+test('no tool detected: no formatter or oxlint row, fixer or merge job; oxlint and oxfmt are recommended, not installed', () => {
 	const dir = host({});
 	const out = init(dir);
 	assert.deepEqual(gateNames(dir), ['ci-skips', 'test']);
 	assert.doesNotMatch(yml(dir), /prettier|oxfmt|oxlint|^ {4}format:/m);
-	assert.doesNotMatch(out, /prettier|oxfmt|oxlint-check/);
-	assert.match(out, /No linter detected/);
+	assert.doesNotMatch(out, /prettier|oxlint-check|oxfmt-check/);
+	assert.match(out, /No linter detected, so the oxlint gate/);
+	assert.match(out, /repo-gates recommends oxlint\. Add it, run `npx oxlint --fix`/);
+	assert.match(out, /No formatter detected, so the format gate/);
+	assert.match(out, /repo-gates recommends oxfmt\. Add it, run `npx oxfmt --write \.`/);
 });
 
 test('every linter the host has is judged at merge: one lint job, plus oxlint beside biome or eslint, plus the format job', () => {

@@ -8,8 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browserReach, browserReachArray, bgGateLine, ciSkipArrays, ciSteps, detect, formatterPlan, gatesArray, gatesFor, lefthookBlocks, receiptsOff, tempDirHelpers, tempDirHelpersArray, vitestBrings } from '../lib/plan.js';
-import { PARKED_SUPPRESSION_CANDIDATES, hasClaudeMd, resolveSections, suppressionFilesArray } from '../lib/plan.js';
+import { RECORD, looseEqual, readRecord, recordText, sameFiles, templateHash, tracked } from '../lib/installed.js';
+import { addGateRows, missingLefthookJobs, browserReach, browserReachArray, bgGateLine, ciSkipArrays, ciSteps, detect, formatterPlan, gatesArray, gatesFor, lefthookBlocks, receiptsOff, tempDirHelpers, tempDirHelpersArray, vitestBrings } from '../lib/plan.js';
+import { PARKED_SUPPRESSION_CANDIDATES, hasClaudeMd, lintFormatRows, resolveSections, suppressionFilesArray } from '../lib/plan.js';
 import { resolveLayers } from '../lib/layers.js';
 import { applyHostEdit, biomeEdit, bdOwnedPaths, gatesHostEdit, nodeTypesEdit, noteLine, settingsHostEdit } from '../lib/hostedit.js';
 import { oxlintPlan } from '../lib/oxlint.js';
@@ -110,6 +111,8 @@ Options:
                       when it has one, answers over it. A refusal is JSON with a \`refusal\` key and
                       exit 1. Takes the same flags as init and agrees with --dry-run on them
   --force             overwrite files that already exist
+  --refresh <path>    overwrite that one installed file with this payload's version (repeatable);
+                      a re-run names each kept file that is older than the payload
   -h, --help
 `;
 
@@ -141,6 +144,8 @@ const opts = {
 	drift: all || has('--with-drift'),
 	dryRun: has('--dry-run') || planOnly,
 	force: has('--force'),
+	// --refresh <path> (repeatable, or --refresh=<path>): overwrite that one installed file.
+	refresh: new Set(argv.flatMap((a, i) => (a === '--refresh' && argv[i + 1] ? [argv[i + 1]] : a.startsWith('--refresh=') ? [a.slice(10)] : []))),
 	lefthook: !has('--no-lefthook'),
 	doc: argv[argv.indexOf('--doc') + 1] && has('--doc') ? argv[argv.indexOf('--doc') + 1] : null,
 };
@@ -359,7 +364,7 @@ function put(rel, content, { exec = false } = {}) {
 	// ask decides it, and a second ask is not a second report line.
 	if (done.includes(rel) || skipped.some((l) => l.startsWith(`${rel} (`))) return;
 	const abs = join(root, rel);
-	if (existsSync(abs) && !opts.force) {
+	if (existsSync(abs) && !opts.force && !opts.refresh.has(rel)) {
 		skipped.push(`${rel} (exists — --force to overwrite)`);
 		return;
 	}
@@ -374,10 +379,36 @@ function put(rel, content, { exec = false } = {}) {
 // Several parts share a file (a lib, the lease); the first copy call writes it
 // and the rest are no-ops, so the report names it once.
 const copied = new Set();
-function copy(rel, dest = rel, o) {
+/** The layer that wrote a file, for the files only a layer writes; a core file has no entry. Read by the @types/node row. */
+const fileLayer = new Map();
+// The record of what was installed (lib/installed.js): the entries a host had, the entries
+// this run leaves, and the kept files it finds older than this payload.
+const recordBefore = readRecord(root);
+const recordAfter = { ...(recordBefore ?? {}) };
+const staleFiles = [];
+const unrecordedFiles = [];
+function copy(rel, dest = rel, { layer, ...o } = {}) {
 	if (copied.has(dest)) return;
 	copied.add(dest);
-	put(dest, fill(read(rel)), o);
+	if (layer) fileLayer.set(dest, layer);
+	const template = read(rel);
+	put(dest, fill(template), o);
+	if (!tracked(dest)) return;
+	const hash = templateHash(template);
+	if (done.includes(dest)) {
+		recordAfter[dest] = hash;
+		return;
+	}
+	// Kept. With an entry, the hash says it all; without one (installed before the record
+	// existed), a loose compare is the best there is, and the entry is adopted either way.
+	const was = recordBefore?.[dest];
+	if (was === hash) return;
+	if (was) {
+		staleFiles.push(dest);
+		return;
+	}
+	if (!looseEqual(readFileSync(join(root, dest), 'utf8'), fill(template))) unrecordedFiles.push(dest);
+	recordAfter[dest] = hash;
 }
 
 // ------------------------------------------------------------- tier 1 ------
@@ -399,7 +430,31 @@ if (gates.every((g) => g.name === 'ci-skips')) {
 	);
 }
 
+const gatesShExisted = existsSync(join(root, 'scripts/gates.sh'));
 copy('scripts/gates.sh', 'scripts/gates.sh', { exec: true });
+// A re-run keeps an existing gates.sh, but a gate the plan now derives (a linter
+// added since, say) must still reach it: add the missing rows, remove nothing.
+if (gatesShExisted && !opts.force) {
+	const abs = join(root, 'scripts/gates.sh');
+	const merged = addGateRows(readFileSync(abs, 'utf8'), gates);
+	if (merged.added.length) {
+		if (!opts.dryRun) writeFileSync(abs, merged.text);
+		done.push(`scripts/gates.sh (+ ${merged.added.join(', ')})`);
+	}
+	if (merged.refused) {
+		notes.push(
+			`scripts/gates.sh exists, and this run did NOT add its missing rows, because ${merged.refused}.\n` +
+				`    Compare its rows with the \`gates\` list of \`init --plan-json\` and add any missing row by hand.`,
+		);
+	}
+	if (merged.held.length) {
+		notes.push(
+			`scripts/gates.sh lacks ${merged.held.join(', ')}, and this run did NOT add ${merged.held.length > 1 ? 'them' : 'it'}:\n` +
+				'    such a row also needs an entry in CI_SKIP_NAMES/CI_SKIP_WHY or BG_ROW. Add it by hand, or\n' +
+				'    re-run with --force, which rewrites every installed file from the payload.',
+		);
+	}
+}
 copy('scripts/check-gates.sh', 'scripts/check-gates.sh', { exec: true });
 copy('scripts/lib/git-env.sh', 'scripts/lib/git-env.sh');
 copy('scripts/lib/gate-names.mjs', 'scripts/lib/gate-names.mjs');
@@ -432,6 +487,19 @@ if (e2e.on) {
 	if (biomeLine) hostEdit(biomeLine);
 	notes.push(...ox.notes);
 	missing.push(...ox.missing);
+}
+
+// --- a linter and a formatter for a host that has none: offered, never installed (lib/plan.js) ---
+for (const row of lintFormatRows(d)) {
+	missing.push({ ...row, layers: [] });
+	// The `after` row (the anti-slop plugin's package) has no command yet: the oxlint note names it.
+	if (!row.command) continue;
+	const plugin = row.part === 'lint' ? '\n    With oxlint added, a re-run also offers `@oxlint/plugins`, for the anti-slop plugin.' : '';
+	notes.push(
+		`No ${row.part === 'lint' ? 'linter' : 'formatter'} detected, so ${row.leaves.join(', ')} are NOT installed.\n` +
+			`    repo-gates recommends ${row.packages.join(' and ')}. Add it, run \`${row.fix}\` over the tree\n` +
+			`    once (a tree never checked by it is red at the install commit without that), then re-run:\n      ${row.command}${plugin}`,
+	);
 }
 
 // --- temp-dirs: the ban, plus one helper per detected test runner ---
@@ -476,7 +544,7 @@ if (e2e.on) {
 	copy('scripts/lib/ratchet.mjs', 'scripts/lib/ratchet.mjs');
 	copy('scripts/lib/git-env.mjs', 'scripts/lib/git-env.mjs');
 	copy('scripts/e2e-lease.sh', 'scripts/e2e-lease.sh', { exec: true });
-	copy('tests/e2e/lease-check.ts', 'tests/e2e/lease-check.ts');
+	copy('tests/e2e/lease-check.ts', 'tests/e2e/lease-check.ts', { layer: 'lanes' });
 	notes.push(
 		'e2e freshness: `bash scripts/e2e-full.sh` is the only writer of the e2e stamp, and the\n' +
 			'    e2e-freshness gate reads it. scripts/e2e-baseline.json ships UNSEEDED, so until a\n' +
@@ -583,15 +651,30 @@ if (opts.lefthook) {
 					`    Merge by hand if wanted; the block repo-gates would have written is in\n` +
 					`    the package under payload/, or re-run with --no-lefthook to stay quiet.`,
 			);
+			// The jobs repo-gates' block has and the host's lacks, as exact YAML. review-undone
+			// has its own note below, which also says what stays uncovered without it.
+			const lacking = missingLefthookJobs(existing, blocks).filter((j) => j.name !== 'review-undone');
+			if (lacking.length) {
+				notes.push(
+					'lefthook.yml lacks these jobs that repo-gates\' blocks have. Add each one under its\n' +
+						'    hook block\'s `commands:`, as printed (each job at four spaces):\n' +
+						[...new Set(lacking.map((j) => j.hook))]
+							.map((hook) => [
+								`    under \`${hook}:\`:`,
+								...lacking.filter((j) => j.hook === hook).map((j) => j.yaml),
+							].join('\n'))
+							.join('\n'),
+				);
+			}
 		}
 		// The host's own pre-merge-commit block is kept, so the board layer's merge
 		// job is not in it: name the exact lines, and what is uncovered until then.
 		if (board.on && present.includes('pre-merge-commit') && !existing.includes('scripts/check-review-undone.mjs')) {
 			notes.push(
 				'lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it. Add\n' +
-					'    these two lines under that block\'s `commands:`:\n' +
-					'        review-undone:\n' +
-					'          run: node scripts/check-review-undone.mjs\n' +
+					'    these two lines under that block\'s `commands:`, as printed (the job at four spaces):\n' +
+					'    review-undone:\n' +
+					'      run: node scripts/check-review-undone.mjs\n' +
 					'    Until they are added, an undone review item is caught by the gate run (the\n' +
 					'    review-undone row), but NOT at merge time: a merge can land it.',
 			);
@@ -602,13 +685,10 @@ if (opts.lefthook) {
 		// hook that ever sees the tree a merge produces, and with no linter here
 		// there is nothing cheap enough to put in it. Saying so beats installing a
 		// hook that runs `true` and reads as coverage.
-		// What "linter" means here is what the merge hook can run: biome, eslint, or oxlint
-		// without the anti-slop setup. The anti-slop oxlint runs as `slop-check` and as the pre-commit
-		// `slop` command, not in this hook. And with no lefthook dependency nothing runs a
-		// pre-merge-commit hook at all.
-		const noLint = d.oxlint
-			? 'No biome or eslint detected (oxlint is, but no merge hook runs it)'
-			: 'No linter detected';
+		// What "linter" means here is what the merge hook can run: biome, eslint or oxlint. Any oxlint
+		// gets a lint job (plainOxlint, lib/plan.js), so only a host with none of the three reaches this.
+		// And with no lefthook dependency nothing runs a pre-merge-commit hook at all.
+		const noLint = 'No linter detected';
 		// What the block runs besides a lint: the format check, the board layer's review-undone.
 		const mergeRuns = [/^ {4}format:$/m.test(blocks['pre-merge-commit'] ?? '') && 'the format check', board.on && 'review-undone'].filter(Boolean).join(' and ');
 		notes.push(
@@ -652,6 +732,7 @@ if (opts.lefthook) {
 		const add = addCommand(d.pm, ['lefthook']);
 		missing.push({
 			part: 'hooks',
+			layers: [],
 			packages: ['lefthook'],
 			command: add,
 			...HOOKS_INACTIVE,
@@ -737,11 +818,11 @@ if (opts.laneParts) {
 }
 
 if (opts.drift) {
-	copy('tests/drift-referents.test.ts', 'tests/drift-referents.test.ts');
-	copy('tests/drift-referents.vitest.config.ts', 'tests/drift-referents.vitest.config.ts');
+	copy('tests/drift-referents.test.ts', 'tests/drift-referents.test.ts', { layer: 'drift' });
+	copy('tests/drift-referents.vitest.config.ts', 'tests/drift-referents.vitest.config.ts', { layer: 'drift' });
 	const driftNeeds = driftFacts(d);
 	if (!driftNeeds.vitest) {
-		missing.push({ part: 'drift', packages: ['vitest'], command: addCommand(d.pm, ['vitest']), leaves: vitestBrings(d) });
+		missing.push({ part: 'drift', layers: ['drift'], packages: ['vitest'], command: addCommand(d.pm, ['vitest']), leaves: vitestBrings(d) });
 		notes.push('The drift guard is a vitest test and vitest was not detected — it will not run.');
 	} else {
 		notes.push(
@@ -787,7 +868,7 @@ if (opts.drift) {
 	copy('scripts/breakpoint-baseline.json', 'scripts/breakpoint-baseline.json');
 	if (driftNeeds.ratchet !== 'ok') {
 		// Below 7: a typescript 7 has no JS compiler API, so those three would be left out again.
-		missing.push({ part: 'drift', packages: ['typescript'], command: addCommand(d.pm, ['typescript@6']), leaves: driftNeeds.leftOut });
+		missing.push({ part: 'drift', layers: ['drift'], packages: ['typescript'], command: addCommand(d.pm, ['typescript@6']), leaves: driftNeeds.leftOut });
 	}
 	if (driftNeeds.ratchet === 'no-typescript') {
 		notes.push(
@@ -836,9 +917,12 @@ if (opts.ai) {
 	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances']) {
 		copy(`skills/${s}/SKILL.md`, `.claude/skills/${s}/SKILL.md`);
 	}
+	// Claude Code's config directory: CLAUDE_CONFIG_DIR where it is set, else ~/.claude. A host run under another config
+	// directory (a second account) keeps its memory there, and the seed placed under ~/.claude is never read.
+	const claudeHome = process.env.CLAUDE_CONFIG_DIR || '~/.claude';
 	notes.push(
 		'Memory seed NOT written: Claude Code keeps a project\'s memory outside the repository, in\n' +
-			`    ~/.claude/projects/${root.replace(/[^A-Za-z0-9]/g, '-')}/memory/ (the checkout's path with every\n` +
+			`    ${claudeHome}/projects/${root.replace(/[^A-Za-z0-9]/g, '-')}/memory/ (the checkout's path with every\n` +
 			"    character that is not a letter or digit as '-'), and repo-gates writes only inside the repo.\n" +
 			`    The seed, a pointer index and nothing else, is ${join(PAYLOAD, 'memory/MEMORY.md')};\n` +
 			'    copy it there as MEMORY.md only if no MEMORY.md exists (the /setup-gates skill does).',
@@ -954,7 +1038,9 @@ if (hooks.action === 'bd-chain') {
 	}
 	const needNode = nodeTypesFiles(d, done);
 	if (needNode.length) {
-		missing.push({ part: 'node-types', packages: ['@types/node'], command: addCommand(d.pm, ['@types/node']), files: needNode });
+		// Offered whenever a core file needs it; else only with a layer whose file does.
+		const layers = needNode.some((f) => !fileLayer.has(f)) ? [] : [...new Set(needNode.map((f) => fileLayer.get(f)))];
+		missing.push({ part: 'node-types', layers, packages: ['@types/node'], command: addCommand(d.pm, ['@types/node']), files: needNode });
 		notes.push(
 			'Add `@types/node` as a dev dependency: these installed TypeScript files import node:\n' +
 				`    modules (${needNode.join(', ')}),\n` +
@@ -1042,6 +1128,35 @@ if (ciBranch.guess && ciFiles.length) {
 		`The integration branch is a guess: ${ciBranch.name} (${ciBranch.guess}). It is written as\n` +
 			`    ${ciFiles.map((f) => (f === 'scripts/lib/board.mjs' ? 'MAIN_BRANCH in scripts/lib/board.mjs' : 'the push and pull_request branches in .github/workflows/gates.yml')).join(' and ')}. If it is wrong, edit ${ciFiles.length > 1 ? 'both' : 'it'}.`,
 	);
+}
+
+// --- the record of what was installed, and the kept files older than this payload ---
+for (const p of opts.refresh) {
+	if (!copied.has(p)) {
+		notes.push(`--refresh ${p}: this run installs no file at that path, so nothing was refreshed.`);
+	}
+}
+if (staleFiles.length) {
+	notes.push(
+		'These installed files are older than this repo-gates payload, and this run kept them:\n' +
+			staleFiles.map((f) => `      ${f}`).join('\n') +
+			'\n    To take the new version of one, re-run with --refresh <path> (repeatable). It overwrites\n' +
+			'    that file, so any edit made to it is lost: read `git diff` before you commit.',
+	);
+}
+if (unrecordedFiles.length) {
+	notes.push(
+		`These installed files differ from this repo-gates payload, and ${RECORD} has no entry\n` +
+			'    for them (they were installed before the record existed), so this run cannot tell an old\n' +
+			'    copy from an edit made on purpose:\n' +
+			unrecordedFiles.map((f) => `      ${f}`).join('\n') +
+			'\n    This list is printed once: the record now holds this payload\'s version for them. To take\n' +
+			'    the new version of one, re-run with --refresh <path>, then read `git diff`.',
+	);
+}
+if (!sameFiles(recordBefore ?? {}, recordAfter)) {
+	if (!opts.dryRun) writeFileSync(join(root, RECORD), recordText(recordAfter));
+	done.push(RECORD);
 }
 
 // ---------------------------------------------------------------- report ---

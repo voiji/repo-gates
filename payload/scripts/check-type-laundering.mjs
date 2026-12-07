@@ -71,7 +71,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { git } from './lib/git-env.mjs';
-import { writeDecision } from './lib/ratchet.mjs';
+import { acceptEmptyReason, writeDecision } from './lib/ratchet.mjs';
 import { isTestFile, NOT_OURS } from './lib/repo-root.mjs';
 import { scriptKindOf, TS_SOURCE } from './lib/ts-decls.mjs';
 
@@ -118,12 +118,17 @@ function resolveRoot() {
 	const eq = argv.find((a) => a.startsWith('--root='));
 	const unknown = argv.filter(
 		(a, n) =>
-			!known.has(a) && a !== '--root' && !a.startsWith('--root=') && argv[n - 1] !== '--root',
+			!known.has(a) &&
+			a !== '--accept-empty' &&
+			!a.startsWith('--accept-empty=') &&
+			a !== '--root' &&
+			!a.startsWith('--root=') &&
+			argv[n - 1] !== '--root',
 	);
 	if (unknown.length > 0)
 		die(
 			`type-laundering is BROKEN — unrecognised argument(s): ${unknown.join(' ')}`,
-			'Usage: node scripts/check-type-laundering.mjs [--root <dir>] [--write [--raise-baseline]]',
+			'Usage: node scripts/check-type-laundering.mjs [--root <dir>] [--write [--raise-baseline] [--accept-empty="<why>"]]',
 			'An ignored argument means this ran against something other than what was',
 			'asked for, and printed a verdict. That is not a pass.',
 		);
@@ -433,15 +438,34 @@ for (const rel of files) {
 // comment in check-breakpoints.mjs. A repo that never writes `as unknown as`
 // at all is not a broken scanner; a seeded repo whose casts all vanish in one
 // commit almost certainly is.
-if (totalChains === 0 && Object.keys(allow.perFile).length > 0) {
+//
+// THE COST, stated: a seeded allowlist whose every site was really fixed meets this
+// die too, and that is the outcome the ratchet exists to drive. The way out is
+// explicit, on a clean tree, with the reason written into the allowlist's `note`:
+//
+//     node scripts/check-type-laundering.mjs --write --accept-empty="<why>"
+const EMPTY_FLAG = '--accept-empty';
+const emptyReason = acceptEmptyReason(process.argv, {
+	flag: EMPTY_FLAG,
+	why: 'no laundering site is left',
+	recordedIn: ALLOWLIST,
+});
+if (emptyReason !== null && totalChains > 0) {
+	die(`${EMPTY_FLAG} is for a scan that found ZERO \`as unknown as\` chains, and this one found ${totalChains}.`);
+}
+if (totalChains === 0 && Object.keys(allow.perFile).length > 0 && emptyReason === null) {
 	die(
 		`type-laundering is BROKEN — the scan found ZERO \`as unknown as\` chains under ${SCOPE}.`,
 		'',
 		'Either the AST shape changed or the walk stopped walking. "Found none" must',
 		'never read as "found no problem".',
+		'',
+		'If every site really was fixed, say so out loud, on a clean tree:',
+		`    node scripts/check-type-laundering.mjs --write ${EMPTY_FLAG}="<reason>"`,
+		`The reason is recorded in the \`note\` field of ${ALLOWLIST}.`,
 	);
 }
-if (totalChains === 0) {
+if (totalChains === 0 && emptyReason === null) {
 	console.log(`type laundering: 0 \`as unknown as\` chains found under ${SCOPE} — nothing to hold yet.`);
 	// Nothing was compared with the allowlist, so this run must not read as `ok`
 	// in scripts/gates.sh: a `SKIP: ` last line is a `skip` row there.
@@ -468,10 +492,10 @@ const decision = writeDecision({
 if (decision.write) {
 	const perFile = {};
 	for (const [key, n] of [...counted].sort()) perFile[key] = n;
-	writeFileSync(
-		join(ROOT, ALLOWLIST),
-		`${JSON.stringify({ _: allow._, baselineTotal: total, baselineCommit: decision.stamp, perFile }, null, '\t')}\n`,
-	);
+	const record = { _: allow._, baselineTotal: total, baselineCommit: decision.stamp };
+	if (emptyReason !== null) record.note = `${EMPTY_FLAG}: ${emptyReason}`;
+	record.perFile = perFile;
+	writeFileSync(join(ROOT, ALLOWLIST), `${JSON.stringify(record, null, '\t')}\n`);
 	console.log(`wrote ${ALLOWLIST}: ${total} site(s) in ${counted.size} file/type pair(s).`);
 	process.exit(0);
 }

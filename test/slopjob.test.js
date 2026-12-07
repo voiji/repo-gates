@@ -75,7 +75,7 @@ const LOADS = readFileSync(join(PAYLOAD, '.oxlintrc.json'), 'utf8');
 
 // ---------------------------------------------------------------- the one fact ---
 
-test('the slop-check gate row and the pre-commit slop job are on together or off together, for every host shape', () => {
+test('the slop-check gate row and the pre-commit slop job are on together or off together, for every host shape whose pre-commit block init writes', () => {
 	const shapes = [
 		['oxlint + plugin, no config yet: init writes one that loads it', OX, {}, true],
 		['oxlint + plugin, a host config that loads the plugin', OX, { '.oxlintrc.json': LOADS }, true],
@@ -96,8 +96,27 @@ test('the note on a withheld host names the gate row AND the pre-commit job, and
 	const dir = host(OX, { '.oxlintrc.json': MINE });
 	const out = init(dir, '--dry-run');
 	assert.match(out, /`slop-check` gate is WITHHELD, and so is the pre-commit `slop` job/);
-	assert.match(out, /A re-run of init adds neither/);
-	assert.match(out, /^ {8}slop:\n {10}run: npx oxlint$/m, 'the job, ready to paste');
+	assert.match(out, /once the keys are merged, re-run init: it adds the `slop-check` row/);
+	assert.match(out, /^ {4}slop:\n {6}run: npx oxlint$/m, 'the job at the indent lefthook.yml holds jobs at, ready to paste');
+});
+
+test('once the keys are merged, a re-run adds the slop-check row and prints the slop job for the host\'s own pre-commit block', () => {
+	const dir = host(OX, { '.oxlintrc.json': MINE });
+	init(dir);
+	git(dir, 'add', '-A');
+	git(dir, 'commit', '-qm', 'install');
+	assert.ok(!gateNames(dir).includes('slop-check'), 'withheld');
+	const printed = JSON.parse(LOADS);
+	delete printed.$schema;
+	const mine = JSON.parse(read(dir, '.oxlintrc.json'));
+	writeFileSync(join(dir, '.oxlintrc.json'), `${JSON.stringify({ ...mine, ...printed, rules: { ...mine.rules, ...printed.rules } }, null, 2)}\n`);
+	git(dir, 'commit', '-qam', 'merge the keys');
+
+	const out = init(dir);
+	assert.ok(gateNames(dir).includes('slop-check'), 'the re-run adds the gate row');
+	assert.match(out, /scripts\/gates\.sh \(\+ slop-check\)/);
+	assert.match(out, /lefthook\.yml lacks these jobs[\s\S]*?\n {4}under `pre-commit:`:\n {4}slop:\n {6}run: npx oxlint\n/);
+	assert.deepEqual(jobNames(dir), ['oxlint'], 'the host\'s pre-commit block is not edited');
 });
 
 // ---------------------------------------------------------------- the restore path ---
@@ -124,13 +143,14 @@ function restore(dir, note) {
 	assert.match(row, /pre-commit/, 'the row restores the pre-commit job too');
 	assert.match(row, /lefthook\.yml/);
 	assert.match(row, /`slop:`/);
-	const cmd = /^ {8}slop:\n {10}run: (.*)$/m.exec(note)?.[1];
-	assert.ok(cmd, 'the note prints the job');
+	const job = /^ {4}slop:\n {6}run: .*$/m.exec(note)?.[0];
+	assert.ok(job, 'the note prints the job');
 	const yml = read(dir, 'lefthook.yml').replace(/\n*$/, '\n');
 	const pc = preCommit(dir).replace(/\n*$/, '\n');
 	assert.ok(pc, 'the host has a pre-commit block to add it to');
 	// "under `commands:` of the pre-commit block": after the block's last job.
-	writeFileSync(join(dir, 'lefthook.yml'), yml.replace(pc, `${pc}    slop:\n      run: ${cmd}\n\n`));
+	// Pasted exactly as the note prints it: no re-indenting.
+	writeFileSync(join(dir, 'lefthook.yml'), yml.replace(pc, `${pc}${job}\n\n`));
 }
 
 test('the restored host ends with the gate row and, beside the host\'s own oxlint job, the very slop job init writes when the config loaded the plugin from the start', () => {
@@ -142,7 +162,8 @@ test('the restored host ends with the gate row and, beside the host\'s own oxlin
 
 	const native = host(OX, { '.oxlintrc.json': LOADS });
 	init(native);
-	assert.deepEqual(jobNames(native), ['slop']);
+	// No other linter here, so the plain oxlint fixer sits beside the slop job either way (lib/plan.js plainOxlint).
+	assert.deepEqual(jobNames(native), ['slop', 'oxlint']);
 	assert.deepEqual(jobNames(withheld), ['oxlint', 'slop']);
 	const slopJob = (dir) => /^ {4}slop:\n(?: {6}.*\n)+/m.exec(preCommit(dir))[0];
 	assert.equal(slopJob(withheld), slopJob(native), 'one fact: the same job text either way');
@@ -185,4 +206,16 @@ test('real commits through lefthook. Withheld, a plant in the tree is never refu
 	git(dir, 'add', 'src/planted.ts');
 	const ok = commit(dir, 'clean');
 	assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+});
+
+// The two documents the skill hands an agent say what the tests above measure. A revert of either
+// sentence passed every test before this one.
+test('SKILL.md and prove.md say the gate row and the slop job are withheld together, and how a withheld host is proven', () => {
+	const flat = (rel) => readFileSync(join(HERE, '..', 'skill', 'setup-gates', ...rel), 'utf8').replace(/\s+/g, ' ');
+	const skill = flat(['SKILL.md']);
+	assert.ok(skill.includes('where init withheld `slop-check` because the host config did not load the plugin, it withheld the `slop` job too, and step 4 adds both'));
+	const prove = flat(['reference', 'prove.md']);
+	assert.ok(prove.includes('before step 4 merged the keys, the plant is COMMITTED with the hooks on'));
+	assert.ok(prove.includes("the host's own `oxlint:` job can refuse it too, so a refusal alone does not prove the `slop` job"));
+	assert.ok(prove.includes('record `installed, unproven: no pre-commit slop job` for the hook'));
 });

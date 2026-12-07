@@ -54,11 +54,11 @@ it: no gate would read it.
 ## 3. The memory seed (ai layer only)
 
 The install note names the directory: `Memory seed NOT written: … in
-~/.claude/projects/<slug>/memory/`. Derive the same path and compare it with the
-note. If they differ, use the note's path.
+<config>/projects/<slug>/memory/`. The `<config>` part is `CLAUDE_CONFIG_DIR` where it is set, else
+`~/.claude`. Derive the same path and compare it with the note. If they differ, use the note's path.
 
 ```sh
-MEM="$HOME/.claude/projects/$(git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g')/memory"; echo "$MEM"
+MEM="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(git rev-parse --show-toplevel | sed 's/[^A-Za-z0-9]/-/g')/memory"; echo "$MEM"
 test -e "$MEM/MEMORY.md" && echo "MEMORY.md exists: left as it is" || { mkdir -p "$MEM" && cp "$REPO_GATES_DIR/payload/memory/MEMORY.md" "$MEM/MEMORY.md" && echo placed; }
 ```
 
@@ -79,7 +79,7 @@ step 3 acted on them before the install commit, and they are not copied to `owed
 | note starts with | edit |
 |---|---|
 | `<file>: NOT edited (…). Add: …` under `host files:` | the file is the host's and the installer will not rewrite it (the rule in the README): add the printed entry by hand, except `pnpm-workspace.yaml`: that is the owner's own pnpm setting, which this skill never edits (preflight stops on it, and the owner makes the change). For an oxlint config below the root (the line names its path), add the entries as printed: they are relative to that config's own directory, not to the root. For `tsconfig.json` and `exclude`, keep the entries there; an explicit `exclude` replaces TypeScript's defaults, so with none add `"node_modules"` (and `outDir` if set) too. For `tsconfig.json` and `compilerOptions.types`, set it in the file itself, as the line prints it. The line is `+= "node"`, or the whole list where the config extends another. A `types` of its own replaces the inherited one, so keep every name the line gives. Do this before the `<run> gates` below: TypeScript 6 loads no `@types` package unless `types` names it, and `type-check` is red until then. A line that says the config cannot be read: read the base config yourself and set the list from it. If you cannot tell what it holds, STOP and show the line. For `package.json`, a different `gates` script is the owner's: report it, do not use `--force` |
-| `<config> already exists and does not load the anti-slop plugin` | merge the printed keys into that config. Then add `slop-check` to `NAMES` and `"<exec> oxlint"` to `CMDS` in `scripts/gates.sh`, after the last gate `NAMES` already holds that the host has (`biome-check` when biome is there, `prettier-check` or `oxfmt-check` likewise, `dedupe-check` too where `NAMES` has one: only bun and pnpm hosts do). Then add the pre-commit job the note prints, `slop:` (`run: <exec> oxlint`), to `lefthook.yml` under `commands:` of its `pre-commit` block, after the last job there; keep the host's own `oxlint:` job beside it (it lints the staged files with the host config and fixes them; `slop:` is check-only and reads the whole tree). The gate row and this job are one fact: add both or neither, and skip the job only where `lefthook.yml` is not used. Re-running init adds neither (`gates.sh` only with `--force`, which would regenerate every installed file; an existing `pre-commit` block never), so do not use it for this |
+| `<config> already exists and does not load the anti-slop plugin` | merge the printed keys into that config. Then add `slop-check` to `NAMES` and `"<exec> oxlint"` to `CMDS` in `scripts/gates.sh`, after the last gate `NAMES` already holds that the host has (`biome-check` when biome is there, `prettier-check` or `oxfmt-check` likewise, `dedupe-check` too where `NAMES` has one: only bun and pnpm hosts do). Then add the pre-commit job the note prints, `slop:` (`run: <exec> oxlint`), to `lefthook.yml` under `commands:` of its `pre-commit` block, after the last job there; keep the host's own `oxlint:` job beside it (it lints the staged files with the host config and fixes them; `slop:` is check-only and reads the whole tree). The gate row and this job are one fact: add both or neither, and skip the job only where `lefthook.yml` is not used. The note prints the job at four spaces, the indent of a job under `commands:`, so paste it as printed. A re-run of init after the keys are merged adds the gate row itself and prints the job (`lefthook.yml lacks these jobs …`), but it never edits the `pre-commit` block |
 | `.oxlintrc.json scopes four anti-slop rules to src/**` | change that override's `files` to where production code lives |
 | `The temp-dirs gate FAILS until …` (vitest) | `tests/setup/temp-dirs.ts`, the three lines printed under this table, listed in `test.setupFiles` of the vitest config. With no vitest config, creating `vitest.config.ts` was part of the plan, or this line is owed |
 | the same note, the playwright line, and `Playwright globalSetup: add the lease check yourself` | a globalSetup (below), named in `playwright.config`'s `globalSetup`. With no Playwright config, this is owed |
@@ -89,6 +89,8 @@ step 3 acted on them before the install commit, and they are not copied to `owed
 | `mirrors / test-clones / type-laundering were NOT installed: …` | nothing to edit. Record the three as `not installed: typescript 7` in the receipt |
 | `prettier: every file installed …` or `oxfmt: every file installed …` | the same as the `biome:` note: run the command it prints, verbatim, on what the install wrote, before the install commit (it formats the files git lists as modified or untracked, so after that commit it has nothing to do). The `.prettierignore` lines it prints for bd's files are the owner's file to edit: put them there, and repo-gates writes none |
 | `lefthook.yml already defines …` | merge the payload's block by hand, job by job; never replace the host's block |
+| `lefthook.yml lacks these jobs …` | add each printed job, as printed, under that hook block's `commands:` |
+| `scripts/gates.sh lacks …, and this run did NOT add …` or `… did NOT add its missing rows …` | add the named rows by hand: the command from `init --plan-json` `gates`, and for a held row its CI skip or background entry |
 | `lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it` | add the two printed lines under that block's `commands:` |
 | `The ci-skips gate is RED on this repo as installed` | settle each item it names: a gate row for the script, or its exemption entry with a reason |
 

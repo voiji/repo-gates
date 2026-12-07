@@ -87,7 +87,7 @@
 		"layer": "core",
 		"gate": true,
 		"prove": {
-			"plant": "seed a ratchet baseline on a branch (node scripts/check-breakpoints.mjs --write --raise-baseline, commit), then `git merge --squash` that branch into main: the stamped commit still exists and is an ancestor of nothing (test/tempdirs.test.js, the squash-merge inversion)",
+			"plant": "seed a ratchet baseline the host has, on a branch: with the drift layer node scripts/check-breakpoints.mjs --write --raise-baseline, with the board layer node scripts/check-review-undone.mjs --write --raise-baseline; commit, then `git merge --squash` that branch into main: the stamped commit still exists and is an ancestor of nothing (test/tempdirs.test.js and test/board.test.js, the squash-merge inversion)",
 			"expectRed": "EXISTS but is NOT REACHABLE from HEAD"
 		}
 	},

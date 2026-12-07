@@ -32,6 +32,12 @@ Start with `init --dry-run`. It prints the plan and writes nothing.
 
 You can run `init` again safely. The installer does not overwrite a file that is already present unless you pass `--force`. It reports every skip. `--dry-run` prints the plan and writes nothing.
 
+A re-run has one exception to that rule. If the plan now has a gate that an existing `scripts/gates.sh` lacks, the re-run adds that row. An example is a gate for oxlint after you add oxlint. The re-run never removes or changes a row. If a block in an existing `lefthook.yml` lacks a job of the repo-gates block, the re-run prints the job as exact YAML. It does not edit the file.
+
+The installer keeps a record of what it installed in `scripts/repo-gates-files.json`. For each installed file, the record holds a hash of the payload template that the file came from. Data files (`.json` and `.jsonl`, such as seeded allowlists) are not in it. If a re-run finds a kept file whose payload changed after the install, it names that file. To take the new version, re-run with `--refresh <path>`, then read `git diff`.
+
+A file that was installed before the record existed has no entry. The first re-run then compares the file with the payload and ignores formatting. It lists each file that differs once, and records it.
+
 Every run, `--dry-run` included, prints one `source:` line near the top. The line names the commit of the repo-gates checkout that the installer copies the payload from. The checkout is the one that holds `payload/`, not the directory of the host. The installer reads the commit at run time. The line has one of these forms:
 
 - `source: repo-gates <sha>` is the normal form.
@@ -68,7 +74,7 @@ If a layer is already on disk, a re-run keeps it without its flag and prints `<l
 - The measurements for the package managers are hand measurements. The comments of the installer and the preflight notes of the skill record them. They are not test results. The lefthook postinstall script runs on npm 10 and 11, yarn 1.22.22 and bun 1.4.4. On pnpm 11.29.0 and 12.12.0, the script is a blocked build script, and the install exits 1. On pnpm 10.34.9, the install only prints a warning.
 - The tests build hosts for each package manager as files and read what the installer prints. They do not run pnpm, yarn or bun.
 - No repo-gates test ran the `gates.yml` workflow that the installer writes. A host finds out on its first push.
-- The workflow `.github/workflows/test.yml` runs `npm test` on Linux and macOS with Node 22. No run of this workflow exists yet. Until one does, the suite is known to pass on macOS only.
+- The workflow `.github/workflows/test.yml` runs `npm test` on Linux and macOS with Node 22. It passed on both systems on the main branch on 2026-12-05.
 - The scripts need a POSIX shell. Windows is not a target.
 
 ## What the installer writes in your repository
@@ -134,11 +140,8 @@ The installer never edits `pnpm-workspace.yaml`. It prints the entry that you ad
 
 These are the open problems that a user can meet.
 
-- The `test-clones` and `type-laundering` gates cannot record that a seeded allowlist fell to zero. You must edit the allowlist by hand.
-- The ai layer prints where the Claude Code memory seed goes. It always names a path under `~/.claude`. It ignores `CLAUDE_CONFIG_DIR`.
 - On some hosts, Vite prints a warning about its native configuration loader for `tests/drift-referents.vitest.config.ts`.
 - The `mirrors`, `test-clones` and `type-laundering` gates use the TypeScript JavaScript compiler API. TypeScript 7 does not have it. On a TypeScript 7 host, the installer leaves these three out.
-- A re-run without `--force` keeps an older copy of an installed script. It does not tell you that the copy is out of date.
 - The `e2e-discovery` gate looks for specs in `tests/e2e/*.spec.ts`. If your specs live elsewhere, set `E2E_SPEC_GLOB`.
 - On npm hosts, the gates call tools with `npx <tool>`. In one run, `npx` resolved a different package than the host declares. This happened three times. It did not repeat in later calls, and the cause is unknown.
 - Some wording in the tailor step of the skill is false or incomplete. For example, some code snippets in it fail the `type-check` gate with error TS2835 (an import without a file extension). Read each snippet before you paste it.
@@ -204,7 +207,13 @@ The `pre-commit` fixers run one after the other, never in parallel. Two passes t
 
 `pre-merge-commit` exists because git runs that hook, not `pre-commit`, for a clean merge made by `git merge`. Without it, nothing lints a real three-way merge. Two branches can each add one far-apart change that is clean alone and broken together. Git merges them with no conflict, and the merge lands unchecked.
 
-The `lint` job runs Biome, else ESLint, else oxlint (without the anti-slop setup). An oxlint beside Biome or ESLint gets its own `oxlint` job. A Prettier or oxfmt host gets a `format` job. The format check of Biome already covers the format. A merge job never writes. If no linter is detected, the installer writes no lint job and tells you so. It does not hand you a hook that runs `true`. With the board layer, the hook also runs `review-undone` (below).
+The `lint` job runs Biome, else ESLint, else oxlint. An oxlint beside Biome or ESLint gets its own `oxlint` job. A Prettier or oxfmt host gets a `format` job. The format check of Biome already covers the format. A merge job never writes. If no linter is detected, the installer writes no lint job and tells you so. It does not hand you a hook that runs `true`. The plan then offers `oxlint` (see "A host with no linter or formatter" below). With the board layer, the hook also runs `review-undone` (below).
+
+### A host with no linter or formatter
+
+The installer offers a linter and a formatter to a host that has none. It never gives one, because repo-gates installs no package. With no Biome, ESLint or oxlint, the plan has an `oxlint` row. With nothing that formats and no ESLint, the plan has an `oxfmt` row. An ESLint host gets no `oxfmt` row, because ESLint can format through a plugin that detection cannot see.
+
+The rows are separate, so the owner can take one and not the other. After each install, the setup skill runs `oxlint --fix` or `oxfmt --write .` over the tree, in a commit of its own. Without that pass, a tree that the tool never checked is red at the install commit.
 
 ### Prettier, oxfmt and plain oxlint
 
@@ -214,9 +223,11 @@ The installer detects Prettier, oxfmt and plain oxlint the way it detects Biome 
 |---|---|---|---|
 | a `prettier` dependency, a `prettier` key in `package.json` or `package.yaml`, or a configuration that Prettier 3 reads (`.prettierrc`, `.prettierrc.{json,yaml,yml,json5,js,cjs,mjs,ts,cts,mts,toml}`, `prettier.config.{js,cjs,mjs,ts,cts,mts}`) | `prettier-check`: `prettier --check .` | `prettier --write --ignore-unknown` | `format` |
 | an `oxfmt` dependency, or `.oxfmtrc.json`, `.oxfmtrc.jsonc`, `oxfmt.config.ts`, `oxfmt.config.mts` | `oxfmt-check`: `oxfmt --check .` | `oxfmt --write --no-error-on-unmatched-pattern` | `format` |
-| an `oxlint` dependency or an `.oxlintrc.json`, with no anti-slop setup | `oxlint-check`: `oxlint --deny-warnings` | `oxlint --fix --no-error-on-unmatched-pattern` (safe fixes only) | `lint` (or `oxlint` beside Biome or ESLint) |
+| an `oxlint` dependency or an `.oxlintrc.json`, with no anti-slop setup, or with the anti-slop setup and no Biome or ESLint | `oxlint-check`: `oxlint --deny-warnings` | `oxlint --fix --no-error-on-unmatched-pattern` (safe fixes only) | `lint` (or `oxlint` beside Biome or ESLint) |
 
-The gate uses `--deny-warnings` because every rule that oxlint runs by default is a warning. This was measured on 1.82.0 and 1.96.0. A bare `oxlint` run reports a `debugger` statement and exits 0. A gate like that cannot go red. With the anti-slop setup, `slop-check` already runs oxlint, so the installer adds no second oxlint row.
+The gate uses `--deny-warnings` because every rule that oxlint runs by default is a warning. This was measured on 1.82.0 and 1.96.0. A bare `oxlint` run reports a `debugger` statement and exits 0. A gate like that cannot go red.
+
+Beside Biome or ESLint, the anti-slop `slop-check` is the only oxlint row. Where nothing else lints, `oxlint-check` and its fixer and merge job come too. The reason is that `slop-check` runs bare `oxlint`, which no default rule turns red, and no merge job runs it.
 
 The Prettier and oxfmt installs print a one-time format command for the files that `init` wrote. The Biome install does the same. Both tools read `.prettierignore`, so the lines that keep them off the files of bd go there. repo-gates writes no ignore file.
 
@@ -273,7 +284,7 @@ The gate also holds a failure-count ratchet in `scripts/e2e-baseline.json`. It c
 
 This applies to repositories where `oxlint` and `@oxlint/plugins` are both dependencies. The installer copies a vendored oxlint plugin of type-honesty rules into the repository. A stub that ends `as unknown as RealType` tells the compiler to stop checking. A test double then falls behind the type it stands in for, and nothing says so until after a merge. `anti-slop/no-chained-type-assertions` makes that an error.
 
-An oxlint configuration that already exists keeps its rules and plugins. If it does not load the plugin, the installer prints the keys to merge and withholds the gate until it does. Without the plugin, `slop-check` is a green tick for nothing.
+An oxlint configuration that already exists keeps its rules and plugins. If it does not load the plugin, the installer prints the keys to merge and withholds the gate until it does. Without the plugin, `slop-check` is a green tick for nothing. The installer withholds the pre-commit `slop` job too, and the note prints the job to add. After you merge the keys, a re-run adds the `slop-check` row to `scripts/gates.sh`. If your `pre-commit` block lacks the job, the re-run prints it again.
 
 The configuration lints the files that `init` installs with its own rules, and those files were not written for them. This is true whether or not the configuration loads the plugin. The `slop` job and `slop-check` run oxlint over the whole tree. The `ignorePatterns` entries keep the installed files out. The entries are installer paths only, never a glob over `scripts/` or `tests/`. The installer adds them to a strict-JSON `.oxlintrc.json`. For any other configuration, it prints them as a note (see the rule above). A host whose own configuration produced 769 errors in the installed files had none left with those entries. This was measured on oxlint 1.94.0.
 
@@ -344,7 +355,11 @@ They parse `.tsx` as TSX, and `.ts`, `.mts`, `.cts` and the `.svelte` script blo
 
 `breakpoints` reads CSS and JS text only and needs neither.
 
-`test-clones`, `type-laundering` and `breakpoints` keep a ratchet baseline that repo-gates ships empty, because it does not know the history of the repository. On an unseeded tree, each gate reports its counts as informational while it finds none. Each of the three exits 1 on the first finding that it counts. To seed a baseline, run `--write --raise-baseline` on a clean, committed tree. The header of each script has the details. `mirrors` holds whatever `/** @mirrors <path>#<symbol> */` annotations already exist, and needs none to start.
+`test-clones`, `type-laundering` and `breakpoints` keep a ratchet baseline that repo-gates ships empty, because it does not know the history of the repository. On an unseeded tree, each gate reports its counts as informational while it finds none. Each of the three exits 1 on the first finding that it counts. To seed a baseline, run `--write --raise-baseline` on a clean, committed tree. The header of each script has the details.
+
+After the seed, a scan that finds zero is BROKEN, because a scanner that stopped walking finds zero too. If you really removed every clone or every laundering site, record it with `--write --accept-empty="<why>"` on a clean tree. The reason goes into the `note` field of the allowlist. `breakpoints` has no such flag, because zero there means that the scanner missed a new syntax.
+
+`mirrors` holds whatever `/** @mirrors <path>#<symbol> */` annotations already exist, and needs none to start.
 
 ## Options
 
@@ -359,6 +374,7 @@ They parse `.tsx` as TSX, and `.ts`, `.mts`, `.cts` and the `.svelte` script blo
 - `--no-lefthook`: leave `lefthook.yml` alone.
 - `--dry-run`: plan only.
 - `--force`: overwrite existing files. It never overwrites a host file that the rule above says to note.
+- `--refresh <path>`: overwrite that one installed file with the version of this payload. You can give the flag more than once.
 - `--plan-json`: the plan as one JSON object on stdout, with nothing written (see "`--plan-json`" below).
 
 ### What `--with-lanes` installs
@@ -396,7 +412,7 @@ The object carries the same values that `--dry-run` prints: the same gate rows, 
 
 These keys are in the object:
 
-- `schema`: the value is `2`. It was `1` before the plan carried the choices of the host. A change to the meaning of a key, or a removed key, raises it.
+- `schema`: the value is `3`. It was `2` before the missing-package rows carried `layers`, `fix` and `after`. It was `1` before the plan carried the choices of the host. A change to the meaning of a key, or a removed key, raises it.
 - `source`: what the `source:` line states. It holds `version`, `sha`, `uncommitted`, `reason` and `line`. `uncommitted` is a count, or `null`. `reason` says why a sha or a count is missing, or is `null`.
 - `root` and `packageManager`: `root` is the repository. `packageManager` holds `name`, `lockfile`, `exec` and `run`. `lockfile` is `null` where npm is only the fallback. `exec` is `npx`, `bunx`, `pnpm exec` or `yarn`. `packageManager` also holds the facts that the stack check of the setup skill needs: `lockfiles`, `managers`, `declared` and `yarnPnp`. `lockfiles` lists every lockfile found. `managers` lists the managers that they belong to. `declared` is the `packageManager` field of `package.json`, or `null`. `yarnPnp` marks a yarn Plug-n-Play host: a `.pnp` file and no `node_modules`.
 - `stack`: the verdict of the installer on the stack, so the skill combines no fact itself. It holds `verdict` and `reasons`. `verdict` is `supported`, `refused` or `stop`. With `refused`, nothing is installed. With `stop`, the one reason is that there is no lockfile yet. `reasons` holds one text for each reason. The reasons are more than one lockfile family, typescript not a dependency, no `tsconfig.json`, a yarn Plug-n-Play host and no lockfile.
@@ -405,9 +421,10 @@ These keys are in the object:
 - `hooks`: `owner`, `action`, `layout`, `summary` and `receipts`. `owner` is `default`, `lefthook`, `bd` or `other`. `summary` is the `hooks` line of the report. `receipts` holds `on`, `reason`, `cutoff` and `publishedRef`. `reason` says why receipts are off. It is `no-lefthook-flag`, `lefthook-not-dependency` or `commit-msg-block`. `cutoff` is `null`, because the gate derives it from the install commit.
 - `inferred`: the plan that the repository itself asks for. It comes from `lib/infer.js`, one function, so the skill holds no copy of the rules. It holds `lanes`, `board`, `ai` and `drift`, each with `on` and `evidence` (the file or fact that decided it). It holds `packages`, which lists each missing package with `id`, `part`, `answer` and `evidence`. `answer` is `skip` unless `.repo-gates.json` says otherwise, because inferred mode never installs a package. It holds `flags`, the exact flag list of that plan. `--dry-run` turns `flags` into the layers that `layers` names.
 - `hostChoices`: `null` where the host has no `.repo-gates.json`. Otherwise it holds `file`, `layers`, `packages` and `unused`. `unused` holds answers about packages that the host no longer lacks, kept so that the file can stay as it is. The owner owns the file and commits it to the host. An example is `{ "layers": { "lanes": "on", "ai": "off" }, "packages": { "@playwright/test": "install" } }`. An answer for a layer is `on` or `off`. An answer for a missing package (by its `id`) is `install`, `skip` or `self`. An answer overrides a rule, and the evidence of the layer names the file. A file that is not JSON (`host-choices-unreadable`) is a refusal. A file that holds an unknown key or value (`host-choices-invalid`) is a refusal too. Only `--plan-json` reads the file. A plain `init` never reads it, and the installer never writes it.
-- `missingPackages`: each part that a package which the host lacks leaves out or leaves inert. Each row holds `id`, `part`, `packages` and `command`. `id` is the package names, which is how `.repo-gates.json` answers. `part` is `hooks`, `slop-gate`, `drift`, `node-types` or `lanes`. `command` is the exact install command for the package manager of the host. On pnpm, the `hooks` row has `before`, the `pnpm-workspace.yaml` entry that must come first. The `hooks` row also has `leaves` (the local git hooks and the hook receipts) and `line`. `line` is the one sentence that says the hooks are installed inactive until lefthook is installed.
+- `missingPackages`: each part that a package which the host lacks leaves out or leaves inert. Each row holds `id`, `part`, `layers`, `packages` and `command`. `id` is the package names, which is how `.repo-gates.json` answers. `part` is `hooks`, `slop-gate`, `drift`, `node-types`, `lanes`, `lint` or `format`. `layers` lists the layers whose flag brings the row: `["drift"]`, `["lanes"]`, or `[]` for core. `command` is the exact install command for the package manager of the host, or `null` on a row with `after`. On pnpm, the `hooks` row has `before`, the `pnpm-workspace.yaml` entry that must come first. The `hooks` row also has `leaves` (the local git hooks and the hook receipts) and `line`. `line` is the one sentence that says the hooks are installed inactive until lefthook is installed.
 - The `vitest` row of the drift layer in `missingPackages` has `leaves` too. It lists what vitest brings with it: `scripts/check-temp-dirs.mjs`, the `temp-dirs` gate and `tests/helpers/temp-dir.ts`. It lists the temp-dirs parts only where no Playwright brought the gate already. A fresh dry run after the install then differs by exactly those.
 - Without Playwright, a `lanes` row in `missingPackages` names `@playwright/test`. It also holds `leaves`, `then` and `needs`. `leaves` lists the parts that the own line of the lanes layer leaves out. `then` holds the `command` to download the browsers, and the note that the download is a few hundred MB. `needs` says that the host still needs a Playwright configuration and specs before the red-arms gate leaves skip.
+- A host with no linter has an `oxlint` row in `missingPackages`, with `part` `lint`. An `@oxlint/plugins` row with `after: "oxlint"` and no command comes after it, because its version must equal the version of oxlint. A host with no formatter and no ESLint has an `oxfmt` row, with `part` `format`. Both rows carry `fix`, the whole-tree pass that the skill runs after the install (`oxlint --fix`, `oxfmt --write .`).
 - `hostFiles`: one row for each edit or note under `host files:`. On pnpm with lefthook already a dependency and its build blocked, one row is a note row for `pnpm-workspace.yaml` and its `allowBuilds` entry. Each row holds `file`, `status`, `entry` or `what`, `reason` for a note, and the `line` of the report. `status` is `edit`, `note` or `present`.
 - `gates`: the rows of the gate set, with `name` and `cmd`, cheapest first.
 - `notes`: the `notes:` list of the report, as strings.
@@ -423,7 +440,7 @@ The rules for `inferred` are these:
 - An `on` answer for `board` in `.repo-gates.json` is not inferred on where `bd` or `.beads/` is missing, for the same reason. The evidence says so.
 - The same `on` answer for `lanes` without Playwright, or for `drift` without vitest, stands. It is a partial install, and the installer states it.
 
-A refusal prints `{ "schema": 2, "refusal": { "code", "message" } }` and exits 1. It prints nothing on stderr, and not the `fatal:` line of git either. It writes nothing. These cases are refusals, among others:
+A refusal prints `{ "schema": 3, "refusal": { "code", "message" } }` and exits 1. It prints nothing on stderr, and not the `fatal:` line of git either. It writes nothing. These cases are refusals, among others:
 
 - `--with-board` without `bd` and a `.beads` directory
 - `--with-ai` with `--no-ai`
@@ -474,7 +491,7 @@ If a `.strip-terms` file is present at the repository root, or `REPO_GATES_STRIP
 
 `skill/setup-gates/SKILL.md` is a skill that Claude Code and pi read. It drives this installer on a TypeScript repository on bun, pnpm, yarn or npm, chosen by lockfile. The repository need not be a web application. The skill refuses any other stack. "What is supported" above lists the hosts that it ran on.
 
-The skill reads `init --plan-json` and shows one table. The table lists the tools detected, each layer inferred on or off with its evidence, and each missing package. The skill then asks one question: install the inferred plan, or choose each option. The options are each layer and, for each missing package, `install`, `skip` or `self`. A committed `.repo-gates.json` on the host answers the question ahead of time (see "`--plan-json`" above). The skill writes that file only at the request of the owner.
+The skill reads `init --plan-json` and shows one table. The table lists the tools detected, each layer inferred on or off with its evidence, and each missing package. The skill then asks one question: install the inferred plan, or choose each option. To choose, the owner answers one set of checkboxes, asked at once. The set holds the layers and every package that a layer can bring. A ticked package is `install`, and an unticked one is `skip`. The owner writes `self` in the free-text answer. A committed `.repo-gates.json` on the host answers the question ahead of time (see "`--plan-json`" above). The skill writes that file only at the request of the owner.
 
 The skill runs seven steps and stops at the first step that fails. The steps are:
 

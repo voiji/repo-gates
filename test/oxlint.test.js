@@ -59,7 +59,8 @@ test('oxlint + @oxlint/plugins present: plugin, README, config and the slop-chec
 	const out = run(dir, 'init');
 	assert.match(out, /detected\s+.*oxlint/);
 	assert.match(out, /slop-check\s+npx oxlint/);
-	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check ci-skips test\)/);
+	// No other linter here, so plain oxlint is judged beside the slop check (lib/plan.js plainOxlint).
+	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check oxlint-check ci-skips test\)/);
 	assert.ok(existsSync(join(dir, PLUGIN, 'index.ts')));
 	assert.ok(existsSync(join(dir, PLUGIN, 'rules/no-chained-type-assertions.ts')));
 	assert.ok(existsSync(join(dir, PLUGIN, 'shared/dictionary-types.ts')));
@@ -75,7 +76,8 @@ test('oxlint + @oxlint/plugins present: plugin, README, config and the slop-chec
 test('no oxlint: nothing oxlint-shaped is written and there is no slop-check gate', () => {
 	const dir = fixture({});
 	const out = run(dir, 'init');
-	assert.doesNotMatch(out, /slop-check|tools\/oxlint|oxlintrc|detected\s+.*oxlint/);
+	// `^\s*detected`: the report's detected line, not the note that recommends oxlint.
+	assert.doesNotMatch(out, /slop-check|tools\/oxlint|oxlintrc|^\s*detected\s.*oxlint/m);
 	assert.ok(!existsSync(join(dir, 'tools')));
 	assert.ok(!existsSync(join(dir, '.oxlintrc.json')));
 });
@@ -99,7 +101,7 @@ test('an existing oxlint config that does not load the plugin: never rewritten, 
 		if (name !== '.oxlintrc.json') assert.ok(!existsSync(join(dir, '.oxlintrc.json')), 'a second config was written beside the host one');
 		assert.match(out, new RegExp(`${name.replaceAll('.', '\\.')} already exists and does not load the anti-slop plugin`));
 		assert.match(out, /`slop-check` gate is WITHHELD/);
-		assert.match(out, /A re-run of init adds neither/);
+		assert.match(out, /once the keys are merged, re-run init: it adds the `slop-check` row/);
 		assert.match(out, /"specifier": "\.\/tools\/oxlint\/anti-slop\/index\.ts"/);
 		assert.match(out, /"anti-slop\/no-reflect-get": "error"/);
 		assert.match(out, /"tools\/oxlint\/anti-slop\/\*\*"/);
@@ -129,7 +131,7 @@ test('an existing oxlint config that already loads the plugin: its rules and plu
 		}
 		assert.doesNotMatch(out, /WITHHELD|Merge these keys/);
 		const names = read(dir, 'scripts/gates.sh').match(/^NAMES=\((.*)\)$/m)[1].split(' ');
-		assert.deepEqual(names, ['slop-check', 'ci-skips', 'test']);
+		assert.deepEqual(names, ['slop-check', 'oxlint-check', 'ci-skips', 'test']);
 	}
 });
 
@@ -188,7 +190,7 @@ test('merging the keys and re-running init adds the withheld gate', () => {
 	writeFileSync(join(dir, '.oxlintrc.json'), readFileSync(join(PAYLOAD, '.oxlintrc.json'), 'utf8'));
 	const out = run(dir, 'init', '--force');
 	assert.doesNotMatch(out, /WITHHELD/);
-	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check ci-skips test\)/);
+	assert.match(read(dir, 'scripts/gates.sh'), /NAMES=\(slop-check oxlint-check ci-skips test\)/);
 });
 
 test('the Effect sub-plugin lands only with effect as a dependency, and is not registered', () => {

@@ -99,8 +99,9 @@ test('init --with-drift --dry-run on a plain vitest host lists the guard and its
 	const r = init(dir, '--dry-run');
 	assert.equal(r.status, 0, r.stderr);
 	const wrote = r.stdout.split('\n').filter((l) => /^ {4}\+ /.test(l)).map((l) => l.slice(6));
-	// Main writes 16 files for this host with --with-drift; the run config is the one file added.
-	assert.equal(wrote.length, 17, wrote.join('\n'));
+	// 16 files for this host with --with-drift, the run config, and the record of what was installed.
+	assert.equal(wrote.length, 18, wrote.join('\n'));
+	assert.equal(wrote.at(-1), 'scripts/repo-gates-files.json');
 	assert.deepEqual(wrote.filter((f) => f.startsWith('tests/drift-')), DRIFT_FILES);
 	assert.equal(wrote.indexOf(DRIFT_FILES[1]), wrote.indexOf(DRIFT_FILES[0]) + 1);
 });

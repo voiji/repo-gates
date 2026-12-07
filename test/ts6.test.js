@@ -312,7 +312,7 @@ for (const [major, tsDir] of [[5, 'typescript'], [6, 'typescript6']]) {
 
 // ---------------------------------------------------------------- fix 2: picked mode re-plans ---
 
-test('fix 2: the vitest row appears only with --with-drift, so picked mode re-plans after the layer question', () => {
+test('fix 2: the vitest row appears only with --with-drift, so picked mode asks from the offer object, taken with every package-bringing layer on', () => {
 	const dir = host({ vitest: false, typescript: '5.9.3', tsconfig: tsconfigOf() });
 	const none = plan(dir);
 	assert.equal(none.missingPackages.find((m) => m.id === 'vitest'), undefined, 'no flag: the drift layer is off, so vitest is not missing for anything');
@@ -321,10 +321,11 @@ test('fix 2: the vitest row appears only with --with-drift, so picked mode re-pl
 	const row = drift.missingPackages.find((m) => m.id === 'vitest');
 	assert.equal(row.part, 'drift');
 	assert.equal(drift.inferred.packages.find((p) => p.id === 'vitest').answer, 'skip');
-	// And the skill says to ask again, from the second object.
+	assert.deepEqual(row.layers, ['drift'], 'the row names the layer that brings it, so the skill can offer it beside the layer');
+	// And the skill takes the offer object with that flag on, so the one question holds the vitest row.
 	const s2 = step(2);
-	assert.match(s2, /init <picked layer flags> --plan-json/, 'step 2 runs --plan-json again with the picked layer flags');
-	assert.match(s2.replace(/\s+/g, ' '), /package questions[^.]*from that (second )?object/);
+	assert.match(s2, /init --with-lanes --with-drift --plan-json/, 'step 2 takes the offer object');
+	assert.match(s2.replace(/\s+/g, ' '), /question take the missing packages from this object/);
 	assert.match(s2.replace(/\s+/g, ' '), /`drift`[^.]*`vitest`/);
 });
 

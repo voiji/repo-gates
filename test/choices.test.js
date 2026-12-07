@@ -98,7 +98,7 @@ for (const [name, shape] of Object.entries(SHAPES)) {
 	test(`inferred plan, ${name}: each layer on or off with the evidence that decided it`, () => {
 		const { json, status } = plan(shape.make(), [], { bd: shape.bd });
 		assert.equal(status, 0);
-		assert.equal(json.schema, 2);
+		assert.equal(json.schema, 3);
 		assert.deepEqual(Object.keys(json.inferred), [...LAYERS, 'packages', 'flags'], 'each layer, then packages and flags');
 		for (const layer of LAYERS) {
 			const got = json.inferred[layer];
@@ -305,7 +305,7 @@ test('.repo-gates.json: a file that is not JSON, or holds an unknown key or valu
 		assert.equal(json.refusal.code, name.split('#')[0], name);
 		assert.match(json.refusal.message, message, name);
 		assert.equal(stderr, '', name);
-		assert.equal(json.schema, 2);
+		assert.equal(json.schema, 3);
 		assert.equal(git(dir, 'status', '--porcelain'), before);
 	}
 	assert.notEqual(plan(withChoices('{ nope')).json.refusal.code, plan(withChoices({ layres: 1 })).json.refusal.code);
@@ -370,14 +370,19 @@ test('the skill names the tool that asks (AskUserQuestion) and the plain-text wa
 	assert.match(flat(STEP2), /(elsewhere|other (hosts|clients|agents))[^.]*plain text[^.]*(wait|answer)/i);
 });
 
-test('the one question and its two answers are in step 2, and the picked mode asks per layer and per package', () => {
+test('the one question and its two answers are in step 2, and the picked mode is one set of checkboxes over layers and packages', () => {
 	const s = flat(STEP2);
 	assert.match(s, /Install inferred plan/);
 	assert.match(s, /Choose each option/);
-	assert.match(s, /multi-select/i);
-	assert.match(s, /one question per missing package/i);
+	assert.match(s, /ONE AskUserQuestion call that holds every question/);
+	assert.match(s, /`multiSelect` true/);
+	assert.match(s, /groups of at most four/);
+	assert.match(s, /two to four options/, 'the fallback for a group of one is stated');
+	assert.match(s, /ticked package is `install`, an unticked one is `skip`/);
 	assert.match(s, /I will do it myself/);
 	assert.match(s, /skip (the )?part/i);
+	assert.match(s, /"its layer is off"/);
+	assert.match(s, /"needs <after>"/);
 });
 
 test('the three package answers are the ones the installer reads from .repo-gates.json', () => {
@@ -390,8 +395,8 @@ test('the layers the picked question offers are the layers of the object, read f
 	const named = LAYERS.filter((l) => new RegExp(`\`${l}\``).test(STEP2));
 	assert.deepEqual(named, Object.keys(json.layers), 'step 2 names every layer the object has');
 	assert.deepEqual(Object.keys(json.layers), LAYERS.filter((l) => l in json.inferred));
-	// And no layer name of the question is one the object lacks: a multi-select line lists backticked names only.
-	const line = flat(STEP2).match(/multi-select[^.]*\./i)?.[0] ?? '';
+	// And no layer name of the question is one the object lacks: the layer checkbox line lists backticked names only.
+	const line = flat(STEP2).match(/1\. The layers [^.]*\./)?.[0] ?? '';
 	for (const name of spans(line)) assert.ok(name in json.layers, `\`${name}\` is a layer of the object`);
 	assert.ok(spans(line).length === LAYERS.length, line);
 });
@@ -582,7 +587,7 @@ test('L2: layers.<name>.removable is false for lanes, board and ai on disk and t
 test('L2: the skill shows a kept layer as kept, does not offer it, takes inferred.flags for layers left as inferred, and step 7 never writes off for a kept layer', () => {
 	const s = flat(STEP2);
 	assert.match(s, /`layers\.<name>\.removable`/);
-	assert.match(s, /removable[^.]*false[^.]*(shown|show)[^.]*kept[^.]*not offered/i);
+	assert.match(s, /removable` false is on disk\. The installer never removes one, so the table shows it as kept, and the question does not offer it/);
 	assert.match(s, /left as inferred[^.]*`inferred\.flags`/);
 	const step7 = flat(/## Step 7[\s\S]*?## When init refuses/.exec(SKILL)[0]);
 	assert.match(step7, /never writes `off` for a kept layer/i);

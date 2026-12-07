@@ -65,9 +65,9 @@ test('every reference file the skill links exists, and every reference file is l
 /** Flags of the other tools the skill drives, by tool, so a flag that is in none of these, nor in repo-gates, nor in a payload script is a typo. */
 const OTHER_FLAGS = {
 	git: ['--porcelain', '--untracked-files', '--verify', '--git-dir', '--git-common-dir', '--show-scope', '--show-origin', '--get', '--path-format', '--git-path', '--short', '--show-toplevel', '--format', '--no-local', '--hard', '--no-ff', '--no-verify', '--unset', '--squash'],
-	bd: ['--prefix', '--non-interactive', '--skip-hooks', '--version', '--beads'],
+	bd: ['--prefix', '--non-interactive', '--skip-hooks', '--version', '--beads', '--json'],
 	bun: ['--frozen-lockfile'],
-	oxlint: ['--deny-warnings'],
+	oxlint: ['--deny-warnings', '--fix'],
 	shell: ['--help'],
 	// `--strict` is `--strictPort` cut at its capital by flagsIn.
 	vite: ['--port', '--strictPort', '--strict'],

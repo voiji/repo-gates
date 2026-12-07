@@ -33,7 +33,7 @@ step 2 chooses the mode; the approval is the owner's yes to everything step 2 th
   oxlint, vitest or Playwright config are targeted, and listed in the plan.
 - Never install into a repo that step 1 refuses. Never install a package without the owner's
   yes: a package is installed only after yes, for that package, and then by the `command` of
-  its `missingPackages` row (and the row's `then.command`, where it has one) and nothing else.
+  its `missingPackages` row (and the row's `then.command` and `fix`, where it has them) and nothing else.
   A skipped package, and every package of inferred mode, is named, not installed.
 - Never `git add -A`, merge, push, or open a pull request.
 - Never write to any repository other than the host being set up. The repo-gates
@@ -173,7 +173,7 @@ a failure blocks: [reference/preflight.md](reference/preflight.md). Run each row
   in the plan needs is skipped: the agent does not stop for it. The "applies when" column of
   [reference/preflight.md](reference/preflight.md) gives, for each row, the key of the object that says so.
 - A missing prerequisite that is a row of `missingPackages` (a package: `lefthook`, `@oxlint/plugins`,
-  `vitest`, `typescript`, `@types/node`, `@playwright/test`) is not a STOP: it goes to the step 2 table as
+  `vitest`, `typescript`, `@types/node`, `@playwright/test`, `oxlint`, `oxfmt`) is not a STOP: it goes to the step 2 table as
   that row, and the owner answers it there (`install`, `skip` or `self`). Where `node_modules` lacks the
   package of a tool the host does declare, say so beside the row.
 - A missing prerequisite that is not a row (`bd` where the board layer is wanted, a declared tool absent from
@@ -190,7 +190,21 @@ The plan is the object of step 1b. The installer infers it from the repository
 (`inferred`), and the owner either takes it or picks each option. Nothing here is decided by
 this skill: it shows the object, asks one question, and writes the answer down.
 
-**The table.** Show the owner one table, from the object, before the question:
+**The offer object.** A layer can add a missing package: `drift` adds `vitest` where vitest is
+absent, and only with `--with-drift`. Take the plan once more with each layer that can bring a package
+turned on. Then the question can offer every package beside the layers:
+
+```sh
+node "$REPO_GATES_DIR/bin/repo-gates.js" init --with-lanes --with-drift --plan-json
+```
+
+The `board` and `ai` layers bring no package, so their flags are not in that command. Each one adds a refusal
+that the step 1b run does not have. If this run prints a `refusal`, STOP and report it, as for step 1b. Each row of this object's `missingPackages[]` names, in `layers`, the layers that bring it
+(an empty list: core, always offered). The table and the question take the missing packages from this
+object, and so do the inferred package answers (`inferred.packages[]`). They take the layers and their evidence
+from the step 1b object.
+
+**The table.** Show the owner one table, from the objects, before the question:
 
 - the tools detected: the true names of `detected`;
 - each layer, `lanes`, `board`, `ai` and `drift`: inferred on or off
@@ -198,12 +212,16 @@ this skill: it shows the object, asks one question, and writes the answer down.
   (`inferred.<name>.evidence`: a file, a dependency, or the missing fact). Core is always
   on. A layer on disk is on, and a re-run keeps it. A layer with `layers.<name>.removable` false is on
   disk, and the installer never removes one, so mark it "kept";
-- each missing package (`missingPackages[]`): its `id`, the `part` it brings back, its `command`,
-  what comes back with it (`leaves`, or `files`, and `needs` where the row has it), and the
-  answer inferred mode gives it (`inferred.packages[].answer`). A row of the Playwright kind
+- each missing package (`missingPackages[]` of the offer object): its `id`, the `part` it brings back,
+  the layers that bring it (`layers`, or "core"), and its `command`. Show what comes back with it:
+  `leaves`, or `files`, and `needs` where the row has it. Show the answer inferred mode gives it
+  (`inferred.packages[].answer`). A row of the Playwright kind
   has a `then.command` that downloads browsers; say its `then.note` and its `needs`. A row that has
   a `line` (the lefthook row): print that line, word for word, beside the row. It is the row's, in
-  inferred mode too, where the answer is `skip`;
+  inferred mode too, where the answer is `skip`. A row with a `fix` (oxlint, oxfmt: offered where the host
+  has no linter, or no formatter and no eslint): say that step 3 runs that command over the whole tree, in a
+  commit of its own, right after the package. A row with `after` and a `command` of null (`@oxlint/plugins`):
+  say that step 3 installs it after the package that `after` names. It takes the exact version of that package.
 - `hostChoices`, when the host has a `.repo-gates.json`: the answers it holds are the owner's
   already, each layer and package it names is marked "from `.repo-gates.json`", and
   `hostChoices.unused` lists answers about packages the host no longer lacks.
@@ -215,28 +233,35 @@ plain text and wait for the answer.
 - **Install inferred plan.** The layer flags are `inferred.flags`, exactly. Inferred mode never
   installs a package: each missing package in it is `skip` (skip part), so the part it brings
   back stays out, and the table says so. A `.repo-gates.json` answer is used as it stands.
-- **Choose each option.** Picked mode asks one multi-select question over the layers `lanes`,
-  `board`, `ai` and `drift`, each ticked as inferred. A layer with `layers.<name>.removable` false is on disk and the installer never
-  removes one, so it is shown as kept and not offered. Then it asks one question per missing
-  package, with three answers: install it with the row's command, skip part (the part it brings back
-  stays out), or "I will do it myself". They are recorded as `install`, `skip` and `self`. The layer flags
-  start from `inferred.flags`. A layer left as inferred takes its flag from `inferred.flags`, so a kept board with no `bd` gets
-  no `--with-board`. A layer the owner ticked on that `inferred.flags` lacks gets its `layers.<name>.flag`. A layer the owner
-  unticked loses its flag. Keep the object's order.
+- **Choose each option.** Picked mode is one set of checkboxes, asked at once: in Claude Code, ONE
+  AskUserQuestion call that holds every question below, each with `multiSelect` true. Elsewhere, one
+  plain-text checklist with the same groups, and wait for the answer.
+  1. The layers `lanes`, `board`, `ai` and `drift`. Write "(inferred on)" or "(inferred off)" in each label, because
+     a checkbox cannot start ticked. A layer with `layers.<name>.removable` false is on disk. The installer never
+     removes one, so the table shows it as kept, and the question does not offer it.
+  2. The missing packages of the offer object, in its order, in groups of at most four, one question per group.
+     The label of an option is the `id`, followed by the layers in brackets where `layers` is not empty
+     ("vitest (drift)"). The description is the `part`, what comes back with it, and the `command`, or
+     "after <after>" for a row with `after`.
 
-  Ask the layer question first. Then run the plan again with the layers the owner picked:
+  An AskUserQuestion question needs two to four options. A group, or the layer question, with only one
+  option: ask it as a question that is not multi-select, with the two answers "Install <id>" (or "On") and
+  "Skip <id>" (or "Off"). A layer question with no option left: leave it out. More than three package
+  groups: ask the rest in a second call.
 
-  ```sh
-  node "$REPO_GATES_DIR/bin/repo-gates.js" init <picked layer flags> --plan-json
-  ```
+  A ticked package is `install`, an unticked one is `skip` (skip part: the part it brings back stays out). The
+  owner can write "I will do it myself" for a package in the free-text answer: that is `self`. A ticked package
+  stays `skip` in two cases, and the receipt's evidence says why:
+  - its `layers` is not empty and none of those layers is on: "its layer is off".
+  - it has an `after`, and the package that `after` names is not `install`: "needs <after>".
 
-  Ticking a layer can add a missing package that the first object does not hold: `drift` adds `vitest`
-  where vitest is absent, and only with `--with-drift`. So ask the package questions from that second
-  object, and show its `missingPackages[]` in the table, not the first one's. Take the evidence and the
-  answers of inferred mode from the first object only.
+  The layer flags start from `inferred.flags`. A layer left as inferred takes its flag from `inferred.flags`, so a kept
+  board with no `bd` gets no `--with-board`. A layer the owner ticked on that `inferred.flags` lacks gets its
+  `layers.<name>.flag`. A layer the owner unticked loses its flag. Keep the object's order. No plan is taken
+  between the layer answer and the package answer: the offer object holds every package already.
 
 A package is installed only after yes for that package: the skill runs the row's `command`,
-and its `then.command` where the row has one, as step 3 says. A row with `before` (the pnpm
+and its `then.command` and `fix` where the row has them, as step 3 says. A row with `before` (the pnpm
 workspace entry that has to come first) is the owner's edit: ask the owner to make it, or take `self`.
 A package the owner adds changes what the repository holds, so after it step 3 takes a fresh
 plan before it installs anything. Without Playwright, the `lanes` layer
@@ -300,7 +325,7 @@ is taken from the declared range there and can differ from the install; say so. 
 The dry run is of the host as it is now: a part a package the owner said yes to brings back shows as
 left out in it, and step 3 compares the install with a fresh dry run taken after that package.
 
-Show the owner: the table, the answer, each command (the branch name, `bd init`, each package command, `init` with its
+Show the owner: the table, the answer, each command (the branch name, `bd init`, each package command and `fix`, `init` with its
 environment), the whole dry-run output, every skipped layer or part with its reason, and the edits of
 steps 3 and 4. Ask once. No approval: STOP, having written nothing.
 
@@ -321,9 +346,20 @@ Then, if the owner asked for a `.repo-gates.json` (step 2), write it from the an
 as its own commit (`chore: .repo-gates.json`). It is written here, after the approval, and committed
 before the install, so the tree stays clean for the `comm` check below and for the next run's 1c.
 
-Then each package the owner answered `install`, one at a time, by exactly the `command` of its
-`missingPackages` row, then its `then.command` where the row has one (the browser download of
-Playwright), and nothing else. A package no one said yes to is not installed. On a host that has a
+Then install each package the owner answered `install`, one at a time, in the order of the offer object.
+Use exactly the `command` of its `missingPackages` row, then its `then.command` where the row has one (the browser
+download of Playwright), and nothing else. A package no one said yes to is not installed. A row with `after` has no
+command in the offer object. When the package that `after` names is in, take the plan again with the same layer
+flags and `--plan-json`. Run the `command` of the row with the same `id` there: it holds the exact version.
+
+A row with a `fix` gets the fix pass right after its package commit, every time (owner ruling 2026-12-06). A tree that
+the new linter or formatter never checked turns its gate red at the install commit without it. Run the row's `fix`
+over the whole tree. If it changed files, commit them as their own commit (`style: <fix>`). Then take a fresh
+`--plan-json` and run the `cmd` of the gate row the package brings in (`oxlint-check`, `oxfmt-check`). If it exits
+non-zero, show its output to the owner. `oxlint --fix` makes safe fixes only, so a tree that was never linted
+often keeps some findings. With the owner's yes, fix them and add them to the `style:` commit. Without it, STOP.
+This check runs with the config of that moment. The anti-slop rules come with `init`, and a finding of theirs in a
+host file is handled at the install commit, as below. On a host that has a
 `dedupe-check` row of `gates` (only hosts on bun or pnpm do), run that row's `cmd` after each package install.
 A package can leave the lockfile open to a dedupe, and the gate is red then. If the `cmd` exits non-zero,
 run the same `cmd` without its check option. That rewrites the lockfile. Then run the `cmd` again and expect
@@ -493,7 +529,8 @@ in the line. Step 7 never writes `off` for a kept layer (`layers.<name>.removabl
 `init --plan-json` run now, after the install: a layer the install put on disk then names its marker file,
 which is what a re-run will see. A package's `evidence` is the one of the object while its row is still there, and
 `still missing: <command>` for a picked `skip` or `self`; a package installed in step 3 is
-`installed: <command>`:
+`installed: <command>`, with `; fixed: <fix>` after it where the fix pass changed files. A ticked package that
+stayed `skip` has the reason step 2 gives (`its layer is off`, `needs <after>`):
 
 ```
 repo-gates <source sha, from the install log's source: line> -> <host> @ <HEAD sha>, branch <branch>, commits <first>..<last>
@@ -502,7 +539,7 @@ preflight: <package manager> <lock>, typescript <v> (mirrors, test-clones, type-
 layers: core <installed>; board <installed | skipped: reason>; lanes-e2e <…>; ai <…>
 choices: <inferred plan | picked>; every layer and every missing package, one line each
   layer <name>  <on | off>  <inferred | picked>  evidence: <inferred.<name>.evidence of the fresh plan>
-  package <id>  <install | skip | self>  <inferred | picked>  evidence: <inferred.packages[].evidence | still missing: <command> | installed: <command>>
+  package <id>  <install | skip | self>  <inferred | picked>  evidence: <inferred.packages[].evidence | still missing: <command> | installed: <command>[; fixed: <fix>] | its layer is off | needs <after>>
 gates: <N> rows, <n ok>, <n skip>, stamp <sha>   (every row, as printed)
 seeds: <file>: seeded at <sha> | not seeded: <reason>   (one line each)
 <gate>  <installed path>  red-seen, green-seen | installed, unproven: <reason>   (one line per gate)
@@ -544,6 +581,6 @@ second time, and why a newer payload is an upgrade, not a re-run.
   install has it.
 - `board-sync` and `e2e-freshness` are CI skips, by name and with a reason, in
   `scripts/gates.sh`.
-- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has), and review-undone with the board layer. A host with none of those linters or formatters gets no lint or format check at merge.
+- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has), and review-undone with the board layer. A host with none of those linters or formatters gets no lint or format check at merge. Step 2 offers it `oxlint` and `oxfmt` for that.
 - Gates whose manifest row is `unproven`, and the host's own gates, have no inversion
   here. They are reported as such.

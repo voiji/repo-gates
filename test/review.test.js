@@ -174,7 +174,7 @@ test('review gates: a host with its own pre-merge-commit block keeps it, and is 
 	assert.doesNotMatch(yml, /review-undone/, 'nothing is written into it');
 	assert.match(
 		r.out,
-		/lefthook\.yml has its own pre-merge-commit block, so review-undone is NOT in it\. Add\n\s+these two lines under that block's `commands:`:\n {8}review-undone:\n {10}run: node scripts\/check-review-undone\.mjs\n\s+Until they are added, an undone review item is caught by the gate run \(the\n\s+review-undone row\), but NOT at merge time: a merge can land it\./,
+		/lefthook\.yml has its own pre-merge-commit block, so review-undone is NOT in it\. Add\n\s+these two lines under that block's `commands:`, as printed \(the job at four spaces\):\n {4}review-undone:\n {6}run: node scripts\/check-review-undone\.mjs\n\s+Until they are added, an undone review item is caught by the gate run \(the\n\s+review-undone row\), but NOT at merge time: a merge can land it\./,
 	);
 
 	// Once the host has added the lines, a re-run says nothing about it.
