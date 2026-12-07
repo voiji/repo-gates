@@ -355,7 +355,7 @@ Four project skills go in `.claude/skills/`. The installer does not write a memo
 
 ### The docledger row
 
-The docledger layer is `--with-docledger`. docledger is a separate tool. A model reviews the docs and comments of a change, and a program checks the citations in its answer. A model run costs money, and a second run can give another answer. So the gate never calls a model.
+The docledger layer is `--with-docledger`. [docledger](https://github.com/voiji/docledger) is a separate tool, published on npm as `docledger`. A model reviews the docs and comments of a change, and a program checks the citations in its answer. A model run costs money, and a second run can give another answer. So the gate never calls a model.
 
 The `docledger` row runs `scripts/check-docledger.mjs`. That script runs `docledger-check --verify-receipt --base <ref>` in the repository root and passes its exit status through. The gate always names the base, so a receipt cannot choose its own. The base comes from one of two places:
 
@@ -373,7 +373,7 @@ That command reads the receipt that the last docledger model run wrote in the gi
 
 In the first three cases, the message of docledger names the command to run.
 
-repo-gates never reads the receipt, because its format belongs to docledger. The machine needs `docledger-check` on the PATH (run `bun link` in the docledger repository) and a signed-in `claude` for the model run. Without `docledger-check` on the PATH, the row reads `skip`, and the stamp records the skip.
+repo-gates never reads the receipt, because its format belongs to docledger. The machine needs `bun`, `docledger-check` on the PATH and a signed-in `claude` for the model run. The docledger README says how to put the command on the PATH. Without `docledger-check` on the PATH, the row reads `skip`, and the stamp records the skip.
 
 CI skips the row by name, with its reason in `CI_SKIP_WHY`: a runner has no receipt and no signed-in `claude`. `--all` does not add the row. A re-run keeps it once `scripts/check-docledger.mjs` is on disk. On a re-run over an existing `scripts/gates.sh`, the installer does not add the row itself, because the row also needs a CI skip entry. The note of that run gives the exact lines to add.
 
