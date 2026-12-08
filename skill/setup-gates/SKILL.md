@@ -1,6 +1,6 @@
 ---
 name: setup-gates
-description: Use when setting up a TypeScript repository on bun, pnpm, yarn or npm with the repo-gates gate set (gates, hooks, ratchets, bd board, lanes, e2e stamp, AI process layer), or when re-checking such an install. Drives the repo-gates installer in seven stopping steps (preflight, plan, install, tailor, seed, prove by inversion, hand off), infers the plan from the repository or lets the owner pick each option, and ends with a per-gate receipt that records the choices. Triggers on /setup-gates, or on asks like "set up gates in this repo", "install repo-gates here", "add the repo-gates checks to this project". Refuses a repository that is not TypeScript on one of those four package managers. The bun path ran end to end on a real host twice. npm 11.19.1 and pnpm 12.12.0 each ran once end to end on a real host and needed host edits this skill did not name; most of the causes were fixed afterwards and not run again on a real host, and two are still open, namely wording defects in the skill's tailor step and npx resolving a different package on npm hosts. yarn has not run on a real host.
+description: Use when setting up a TypeScript repository on bun, pnpm, yarn or npm with the repo-gates gate set (gates, hooks, ratchets, bd board, lanes, e2e stamp, AI process layer), or when re-checking such an install. Triggers on /setup-gates, or on asks like "set up gates in this repo", "install repo-gates here", "add the repo-gates checks to this project". Refuses a repository that is not TypeScript on one of those four package managers. Ran on a real host twice for bun, once each for npm and pnpm with host edits this skill did not name, and never for yarn. The skill body lists the limits that are still open.
 ---
 
 # Set up a new project with repo-gates
@@ -156,12 +156,12 @@ ls -a "$(git rev-parse --path-format=absolute --git-path hooks)"
 ```
 
 - No output from the first: git's default directory. bd's shims there (`bd hooks
-  install`) are chained, not refused, unless a shim has a line outside bd's section
-  (only the `#!` line, blanks and comments may sit there; a bd shim with other than
-  one BEGIN and one END marker line is refused too). Any other file there not
-  ending in `.sample` and named `pre-commit`, `pre-merge-commit`, `commit-msg` or
-  `pre-push` will make `init` refuse (see "When init refuses"), except lefthook's
-  own wrapper, which is accepted.
+  install`) are chained, not refused, unless a shim has a line outside bd's section.
+  Only the `#!` line, blanks and comments can sit outside it. A bd shim with other
+  than one BEGIN and one END marker line is refused too. Any other file there named
+  `pre-commit`, `pre-merge-commit`, `commit-msg` or `pre-push` will make `init`
+  refuse (see "When init refuses"), except lefthook's own wrapper, which is
+  accepted. A file that ends in `.sample` does not count.
 - `.beads/hooks` of this checkout: bd owns it. lefthook will run behind bd's shims.
 - Anything else (`.husky`, a custom directory, a global setting): `init` will refuse.
   STOP now with the refusal's remedy, rather than at step 2.
@@ -246,9 +246,10 @@ option". In Claude Code, ask it with the AskUserQuestion tool. Elsewhere, ask th
 plain text and wait for the answer.
 
 - **Install inferred plan.** The layer flags are `inferred.flags`, exactly. Inferred mode installs one package, `oxc-parser`
-  (owner ruling 2026-12-06). It does so only when the drift layer is on and the host's Node is not below the parser's
-  range (the host's pin, else the installer's Node; a pin it cannot judge counts as in range): then
-  `inferred.packages[].answer` is `install`. Without the parser, the drift layer leaves out three of its gates. Every
+  (owner ruling 2026-12-06). It does so only when two things hold. First, the drift layer is on. Second, the
+  host's Node is not below the parser's range. The Node that counts is the host's pin, else the installer's
+  Node, and a pin the installer cannot judge counts as in range. Then `inferred.packages[].answer` is
+  `install`. Without the parser, the drift layer leaves out three of its gates. Every
   other missing package in it is `skip` (skip part), so the part it brings back stays out, and the table says so.
   A `.repo-gates.json` answer is used as it stands, so the host can still decline `oxc-parser` there.
 - **Choose each option.** Picked mode is one set of checkboxes, asked at once: in Claude Code, ONE
@@ -293,15 +294,16 @@ than `CLAUDE.md`/`AGENTS.md`. On a re-run a layer already on disk is kept withou
 installer prints `<layer>: kept, found <file>`); the flags of the answer are passed anyway, so
 the command reads the same on both runs. Step 2 also decides:
 
-- **Environment.** `E2E_DEFAULT_PORT=<port>` when `lanes` is on and `detected.playwright` is
-  true: the dev server's port as `playwright.config` (`webServer.port`, `baseURL`) or the dev
-  script states it. If nothing states it, ask; never guess. Leave `HOOK_RECEIPTS_CUTOFF` UNSET:
-  the installer then derives the cutoff as the install commit, which is the intended
-  cutoff, and a sha given at init must already exist. Leave `PUBLISHED_REF` unset
-  when `git symbolic-ref --short refs/remotes/origin/HEAD` prints the published
-  branch, or when it fails (no origin yet) and the project will publish to
-  `origin/main`, the installer's default. Otherwise set it, e.g.
-  `PUBLISHED_REF=origin/trunk`.
+- **Environment.** Three variables:
+  - `E2E_DEFAULT_PORT=<port>`. If `lanes` is on and `detected.playwright` is true, set it. The
+    port is the dev server's port as `playwright.config` (`webServer.port`, `baseURL`) or the
+    dev script states it. If nothing states it, ask. Never guess.
+  - `HOOK_RECEIPTS_CUTOFF`. Leave it UNSET. The installer then derives the cutoff as the
+    install commit, which is the intended cutoff. A sha given at init must already exist.
+  - `PUBLISHED_REF`. Run `git symbolic-ref --short refs/remotes/origin/HEAD`. If it prints the
+    published branch, leave the variable unset. If it fails (no origin yet) and the project
+    will publish to `origin/main`, the installer's default, leave it unset too. Otherwise set
+    it, for example `PUBLISHED_REF=origin/trunk`.
 - **The branch.** The install branch is `setup/repo-gates`. Check that the name is free:
   `git show-ref --verify --quiet refs/heads/setup/repo-gates && echo taken`. If it prints `taken`, the branch
   exists: pick another name (`setup/repo-gates-2`, then `-3`, and so on, the first that is free). Show the owner
@@ -373,26 +375,38 @@ download of Playwright), and nothing else. A package no one said yes to is not i
 command in the offer object. When the package that `after` names is in, take the plan again with the same layer
 flags and `--plan-json`. Run the `command` of the row with the same `id` there: it holds the exact version.
 
-A row with a `fix` gets the fix pass right after its package commit, every time (owner ruling 2026-12-06). A tree that
-the new linter or formatter never checked turns its gate red at the install commit without it. Run the row's `fix`
-over the whole tree. If it changed files, commit them as their own commit (`style: <fix>`). Then take a fresh
-`--plan-json` and run the `cmd` of the gate row the package brings in (`oxlint-check`, `oxfmt-check`). If it exits
-non-zero, show its output to the owner. `oxlint --fix` makes safe fixes only, so a tree that was never linted
-often keeps some findings. With the owner's yes, fix them and add them to the `style:` commit. Without it, STOP.
-This check runs with the config of that moment. The anti-slop rules come with `init`, and a finding of theirs in a
-host file is handled at the install commit, as below. On a host that has a
-`dedupe-check` row of `gates` (only hosts on bun or pnpm do), run that row's `cmd` after each package install.
-A package can leave the lockfile open to a dedupe, and the gate is red then. If the `cmd` exits non-zero,
-run the same `cmd` without its check option. That rewrites the lockfile. Then run the `cmd` again and expect
-exit 0. Either way, commit the lockfile with the package, whether or not the dedupe changed it. Each package
-goes into its own commit (`git add -- <the package file and the lockfile>`, then `chore: add <packages>`). Then take a fresh
-dry run with the same flags and compare it with the approved one. The differences allowed are those of the
-part the row names (`part`) coming in: its files under `wrote:`, its gate row, its `host files:` lines and notes
-(a `NOT edited` line among them is an edit for step 3 or 4 as usual), and the note that said the package was
-missing. Also allowed is what the row's `leaves` names: the `vitest` row names the `temp-dirs` gate, its script
-and the unit-test helper, which come with vitest. The `oxc-parser` row names the parser gates, which come with
-their scripts, `scripts/lib/ts-decls.mjs` and their allowlists. Anything else: STOP and show it. Show the owner the differences, and put them in the receipt's `owed:` where
-they are notes. The fresh dry run is the one the install below must equal.
+Do these in order after each package install:
+
+1. The dedupe check. If the host has a `dedupe-check` row of `gates` (only hosts on bun or pnpm do), run that
+   row's `cmd`. A package can leave the lockfile open to a dedupe, and the gate is red then. If the `cmd` exits
+   non-zero, run the same `cmd` without its check option. That rewrites the lockfile. Then run the `cmd` again
+   and expect exit 0.
+2. The package commit. Each package goes into its own commit (`git add -- <the package file and the lockfile>`,
+   then `chore: add <packages>`). Either way, commit the lockfile with the package, whether or not the dedupe
+   changed it.
+3. The fix pass. A row with a `fix` gets it right after its package commit, every time (owner ruling 2026-12-06).
+   A tree that the new linter or formatter never checked turns its gate red at the install commit without it.
+   Run the row's `fix` over the whole tree. If it changed files, commit them as their own commit (`style: <fix>`).
+4. The gate check, for a row with a `fix`. Take a fresh `--plan-json` and run the `cmd` of the gate row the
+   package brings in (`oxlint-check`, `oxfmt-check`). If it exits non-zero, show its output to the owner.
+   `oxlint --fix` makes safe fixes only, so a tree that was never linted often keeps some findings. With the
+   owner's yes, fix them and add them to the `style:` commit. Without it, STOP. This check runs with the config
+   of that moment. The anti-slop rules come with `init`, and a finding of theirs in a host file is handled at
+   the install commit, as below.
+
+Then, still for that one package and before the next, take a fresh dry run with the same flags. Compare it
+with the dry run before it: the approved one for the first package, and the fresh one of the package before
+for each later package. The differences allowed are those of the part the row names, and they are:
+
+- What the `part` brings in: its files under `wrote:`, its gate row, its `host files:`
+  lines and notes. A `NOT edited` line among them is an edit for step 3 or 4 as usual.
+- The note that said the package was missing.
+- What the row's `leaves` names. The `vitest` row names the `temp-dirs` gate, its script and the unit-test
+  helper, which come with vitest. The `oxc-parser` row names the parser gates, which come with their scripts,
+  `scripts/lib/ts-decls.mjs` and their allowlists.
+
+Anything else: STOP and show it. Show the owner the differences, and put them in the receipt's `owed:` where
+they are notes. The fresh dry run of the last package is the one the install below must equal.
 
 Then the install command the approved dry run showed, flag for flag, with the layer flags of the owner's answer:
 
@@ -425,32 +439,44 @@ Read it by shape, and record the `<sha>` (or `<version>`) it names as the SOURCE
 - `source: repo-gates <version> (no sha: <why>)` or `(changes unknown: <why>)`: git failed. STOP and show the line:
   the install ran, but nothing says which commit it came from.
 
-**Format what was written, before anything is staged** (only when the notes carry a
-`biome:` entry, i.e. the host has biome). Installed files are host-owned copies in the
-payload's style; they need not be byte-identical to the payload, and the host's
-formatter may rewrite them. Run the command the `biome:` note printed, verbatim: it
-formats exactly what the install wrote or changed, so run it before any other change.
-Then read the `host files:` line for the biome config. `biome.json: added` means the installer
-put `!.beads` and the other bd-written paths (the ones that exist), and the plugin's folder form
-`!tools/oxlint/anti-slop`, in `files.includes` after the host's own patterns: nothing to do
-(biome 2.2 and later, 2.5.12 and 2.6.8 were run, take that form clean, and warn
-`useBiomeIgnoreFolder` on `!tools/oxlint/anti-slop/**`, which the pre-commit fixer then rewrites).
-`NOT edited (…). Add: …` means the file is `biome.jsonc` or has `extends` or a list that does not
-start with a positive pattern: add the printed entries to `files.includes` by hand, after the
-host's own patterns, in the same edit. Both the reformatting and the config edit go into the
-install commit.
+**Format what was written, before anything is staged.** If the notes carry no `biome:` entry,
+the host has no biome: skip this part. Otherwise:
+
+1. Run the command the `biome:` note printed, verbatim, before any other change. It formats
+   exactly what the install wrote or changed. Installed files are host-owned copies in the
+   payload's style. They need not be byte-identical to the payload, and the host's formatter
+   can rewrite them.
+2. Read the `host files:` line for the biome config. It has one of two forms:
+   - `biome.json: added` means there is nothing to do. The installer put `!.beads` and the
+     other bd-written paths (the ones that exist), and the plugin's folder form
+     `!tools/oxlint/anti-slop`, in `files.includes` after the host's own patterns.
+     biome 2.2 and later take that form clean (2.5.12 and 2.6.8 were run). They warn
+     `useBiomeIgnoreFolder` on `!tools/oxlint/anti-slop/**`, which the pre-commit fixer then rewrites.
+   - `NOT edited (…). Add: …` means the file is `biome.jsonc`, or has `extends`, or has a list
+     that does not start with a positive pattern. Add the printed entries to `files.includes`
+     by hand, after the host's own patterns, in the same edit.
+
+Both the reformatting and the config edit go into the install commit.
 
 **Keep the installed files out of the host's own oxlint config, before anything is
-staged** (only when the host has its own oxlint config and it does not hold the entries yet).
-That config lints the installed copies with its own rules, which they were not written for,
-and the pre-commit `slop` job and the `slop-check` gate run oxlint over the whole tree (the two are on together: where init withheld `slop-check` because the host config did not load the plugin, it withheld the `slop` job too, and step 4 adds both). Read
-its `host files:` line: `<config>: added` means the installer inserted the `ignorePatterns`
-entries into a strict-JSON `.oxlintrc.json`: nothing to do. `NOT edited (…). Add: …` means the
-config is JSONC or code: add the strings the line prints to the `ignorePatterns` array of that
-config, verbatim, after the host's own entries (in the exported object for `oxlint.config.ts`
-and the other JS and TS kinds). Do not widen the strings to a glob such as `scripts/**`: the
-host's own files there would stop being linted. The edit goes into the install commit, with
-the other config edit.
+staged.** If the host has no oxlint config of its own, or that config holds the entries
+already, skip this part.
+
+That config lints the installed copies with its own rules, which they were not written for.
+The pre-commit `slop` job and the `slop-check` gate run oxlint over the whole tree. The two
+are on together: where init withheld `slop-check` because the host config did not load the
+plugin, it withheld the `slop` job too, and step 4 adds both.
+
+Read the config's `host files:` line. It has one of two forms:
+
+- `<config>: added` means the installer inserted the `ignorePatterns` entries into a
+  strict-JSON `.oxlintrc.json`. There is nothing to do.
+- `NOT edited (…). Add: …` means the config is JSONC or code. Add the strings the line prints
+  to the `ignorePatterns` array of that config, verbatim, after the host's own entries (in the
+  exported object for `oxlint.config.ts` and the other JS and TS kinds). Do not widen the
+  strings to a glob such as `scripts/**`: the host's own files there would stop being linted.
+
+The edit goes into the install commit, with the other config edit.
 
 Commit exactly what the installer wrote. Every path that `git status` lists must be
 in `wrote:` (drop the ` (…)` annotation) or a `<file>: added` line under `host files:`. One
