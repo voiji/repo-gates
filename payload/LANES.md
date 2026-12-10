@@ -64,6 +64,24 @@ is the user's, not a lane leak — do not kill it.
   must be restarted, or it runs on an invalidated credential and fails
   confusingly later.
 
+<!-- repo-gates:docledger -->
+## Last step of a lane: docledger
+
+Before a lane's branch merges, the lane reviews the docs and comments that it changed with
+[docledger](https://github.com/voiji/docledger). This is the last step of every lane. The machine
+needs the docledger plugin and a signed-in `claude`.
+
+1. Commit the lane's work.
+2. Run the docledger skill on the branch diff against the base branch. The skill writes the diff
+   with `docledger-check --print-diff --base <base>` and says the rest.
+3. Fix each blocking finding. If a finding is wrong, do not dismiss it yourself: log it for the
+   owner with the `dismiss:` line that docledger printed. A dismissal is the owner's decision.
+4. In the lane's report under `docs/lanes/`, write what docledger found, what the lane fixed, what
+   waits on the owner, and what the run cost.
+
+Nothing checks that a lane ran this step.
+
+<!-- /repo-gates:docledger -->
 <!-- repo-gates:board -->
 ## Lanes
 
