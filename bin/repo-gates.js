@@ -39,7 +39,7 @@ import {
 	resolveSections,
 	suppressionFilesArray,
 } from '../lib/plan.js';
-import { resolveLayers } from '../lib/layers.js';
+import { DOCLEDGER_MARKER, OLD_DOCLEDGER_SCRIPT, resolveLayers } from '../lib/layers.js';
 import { applyHostEdit, biomeEdit, bdOwnedPaths, gatesHostEdit, nodeTypesEdit, noteLine, settingsHostEdit } from '../lib/hostedit.js';
 import { oxlintPlan } from '../lib/oxlint.js';
 import { decideHooks, declaredHooks, readHooksState } from '../lib/hooks.js';
@@ -122,12 +122,11 @@ Options:
                       scripts/gates.sh (the first three need the typescript
                       package importable; breakpoints does not), and the
                       baseline-commits gate that guards their baselines
-  --with-docledger    scripts/check-docledger.mjs + a docledger gate row that runs
-                      \`docledger-check --verify-receipt --base <ref>\` (never a
-                      model). The base is env DOCLEDGER_BASE, else origin's HEAD
-                      branch. It reads skip where docledger-check is not on PATH,
-                      and is a CI skip. Once the script is on disk, a re-run
-                      keeps the row without the flag. --all does not add it
+  --with-docledger    a "Last step of a lane: docledger" section in LANES.md: a lane
+                      reviews its docs and comments with docledger before it merges.
+                      Text only: no gate row, and nothing checks that a lane ran it.
+                      Needs the lane parts (--with-lanes). Once LANES.md holds the
+                      section, a re-run keeps it without the flag. --all does not add it
   --with-verify-owed  .claude/hooks/block-owed-verification.sh + a PreToolUse hook
                       (--with-ai installs it too; this flag installs it alone)
   --all               every layer whose prerequisite is present, plus drift and
@@ -217,7 +216,7 @@ const hostChoices = (() => {
 
 // --------------------------------------------------------------- layers ---
 // Core always. lanes-e2e, board and ai each by their own flag, or because an earlier run left them on disk.
-// Decided before ANY file is written: a flag whose prerequisite is missing is refused here (so a refusal, and
+// Decided before ANY file is written: a board flag whose prerequisite is missing is refused here (so a refusal, and
 // --dry-run, leave the repository exactly as it was), and nothing below reads Playwright or bd to pick a layer.
 // The doc that gets the process section, and the section an earlier install left in it (read by its marker comments only).
 const docRel = opts.doc ?? (hasClaudeMd(root) ? 'CLAUDE.md' : existsSync(join(root, 'AGENTS.md')) ? 'AGENTS.md' : 'CLAUDE.md');
@@ -235,7 +234,7 @@ opts.lanes = layers.lanes;
 opts.laneParts = layers.laneParts;
 opts.board = layers.board;
 opts.ai = layers.ai;
-// The docledger row: --with-docledger, or its script already on disk. Never --all (lib/layers.js says why).
+// The docledger section of LANES.md: --with-docledger, or already on disk, and the lane parts. Never --all (lib/layers.js says why).
 opts.docledger = layers.docledger;
 // The hook follows the ai layer or its own flag (and --all); it no longer rides a default.
 opts.verifyOwed = all || has('--with-verify-owed') || layers.ai;
@@ -798,6 +797,7 @@ if (opts.ai) {
 		board: layers.doc.board,
 		lanes: layers.doc.lanes,
 		e2e: layers.doc.e2e,
+		docledger: opts.docledger,
 		'verify-owed': opts.verifyOwed,
 		'pre-push': opts.lefthook && (!/^pre-push:/m.test(ownYml) || ownYml.includes('scripts/check-gates.sh')),
 	};
@@ -837,7 +837,7 @@ if (opts.laneParts) {
 	copy('scripts/e2e-lease.sh', 'scripts/e2e-lease.sh', { exec: true });
 	// One payload file, two variants: with the board layer open work lives in bd
 	// and the in-file tables go; without it they stay. See resolveSections.
-	put('LANES.md', resolveSections(fill(read('LANES.md')), { board: board.on }));
+	put('LANES.md', resolveSections(fill(read('LANES.md')), { board: board.on, docledger: opts.docledger }));
 	notes.push(
 		'Lanes need your test runner to read E2E_PORT, or two lanes silently test\n' +
 			"    each other's tree. For Playwright: " +
@@ -951,20 +951,26 @@ if (opts.drift) {
 	);
 }
 
-// --- the docledger row: --with-docledger, or already on disk (lib/layers.js) ---
-// One script and the git helper it imports: it runs `docledger-check --verify-receipt --base <ref>` and never reads the receipt itself.
-if (opts.docledger) {
-	copy('scripts/check-docledger.mjs', 'scripts/check-docledger.mjs');
-	copy('scripts/lib/git-env.mjs', 'scripts/lib/git-env.mjs');
+// --- the docledger layer: a section of LANES.md (lib/layers.js) ---
+// A kept LANES.md was not rewritten above. The section is appended to it, as the process section is to CLAUDE.md.
+if (opts.docledger && !done.includes('LANES.md')) {
+	const abs = join(root, 'LANES.md');
+	const existing = readFileSync(abs, 'utf8');
+	if (!existing.split('\n').includes(DOCLEDGER_MARKER)) {
+		const section = /<!-- repo-gates:docledger -->\n([\s\S]*?)<!-- \/repo-gates:docledger -->\n/.exec(read('LANES.md'))[1].replace(/\n+$/, '\n');
+		if (!opts.dryRun) writeFileSync(abs, `${existing.replace(/\n*$/, '\n')}\n${section}`);
+		done.push('LANES.md (docledger section appended)');
+	}
+}
+// The old docledger layer was a gate row. The installer never deletes a host file, so the owner removes it.
+if (layers.oldDocledger) {
 	notes.push(
-		'docledger: the docledger row runs `docledger-check --verify-receipt --base <ref>`. It never calls a model.\n' +
-			'    The base is DOCLEDGER_BASE (a full ref) when it is set, else refs/remotes/origin/HEAD. With neither\n' +
-			'    the row fails: run `git remote set-head origin --auto`, or set DOCLEDGER_BASE.\n' +
-			'    It passes when the receipt that the last docledger model run wrote in this worktree has no\n' +
-			'    blocking finding left. It fails with no receipt, with a stale one, or when docledger cannot run.\n' +
-			'    Its message names the command to run. Without `docledger-check` on PATH the row reads `skip`\n' +
-			'    (run `bun link` in the docledger repo). It is skipped in CI by name, with its reason in\n' +
-			'    scripts/gates.sh: a runner has no receipt and no signed-in claude.',
+		`docledger: ${OLD_DOCLEDGER_SCRIPT} is the gate row of an older repo-gates. docledger no longer has\n` +
+			'    `--verify-receipt`, so that row fails with exit 2 once docledger-check is updated. The docledger layer\n' +
+			'    is a section of LANES.md now, with no gate row. repo-gates never deletes a host file. Remove these by hand:\n' +
+			`      ${OLD_DOCLEDGER_SCRIPT}\n` +
+			'      in scripts/gates.sh, `docledger` in NAMES and its command in CMDS (at the same index)\n' +
+			'      in scripts/gates.sh, `docledger` in CI_SKIP_NAMES and its reason in CI_SKIP_WHY (at the same index)',
 	);
 }
 
@@ -1221,6 +1227,8 @@ if (unrecordedFiles.length) {
 			unitLine(unrecordedFiles),
 	);
 }
+// The script of the old docledger layer, once the owner removed it, leaves the record too.
+if (!layers.oldDocledger) delete recordAfter[OLD_DOCLEDGER_SCRIPT];
 if (!sameFiles(recordBefore ?? {}, recordAfter)) {
 	if (!opts.dryRun) writeFileSync(join(root, RECORD), recordText(recordAfter));
 	done.push(RECORD);

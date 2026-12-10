@@ -207,6 +207,9 @@ run them as LANES. Read `LANES.md` first; it is the standing policy.
 <!-- /repo-gates:no-board -->
    That list is what keeps the owner unblocked; use it instead of stopping to ask.
    Lane states are `scripts/lane.sh list`.
+<!-- repo-gates:docledger -->
+5. **Run the last step of a lane**, "Last step of a lane: docledger" in `LANES.md`.
+<!-- /repo-gates:docledger -->
 
 Honest limit: a lane is a worktree plus a series of subagent dispatches, not a daemon.
 Subagents run in the background and report; there is no per-lane loop unless one is

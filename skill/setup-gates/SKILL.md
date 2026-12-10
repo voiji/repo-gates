@@ -229,15 +229,12 @@ from the step 1b object.
   `hostChoices.unused` lists the answers no row reads, and `hostChoices.unusedWhy` gives the reason for
   each, in one line. Show that line beside the answer. An answer for `typescript` is from an older
   repo-gates, whose drift row was `typescript`: it does not answer the `oxc-parser` row.
-- the `docledger` layer, with what it needs on the machine. It adds one gate row, `docledger`, that runs
-  `docledger-check --verify-receipt --base <ref>` and never calls a model. The base is `DOCLEDGER_BASE` when
-  it is set, else `refs/remotes/origin/HEAD`. If the host has no origin HEAD, say that the row fails until
-  the owner runs `git remote set-head origin --auto` or sets `DOCLEDGER_BASE`. The machine needs two things.
-  First, `docledger-check` on PATH: docledger's package.json declares that bin, and it must be linked onto
-  PATH. Second, a signed-in `claude` for the docledger model run that writes the receipt. Each model run
-  costs money. A change with something to review fails the row until such a run leaves a receipt with no
-  blocking finding in the worktree. An empty change passes. Without `docledger-check` on PATH the row reads
-  `skip`. It is skipped in CI.
+- the `docledger` layer, with what it needs on the machine. It adds one section to `LANES.md`, "Last step
+  of a lane: docledger": before a lane's branch merges, the lane reviews the docs and comments that it
+  changed with docledger. It adds no gate row and no script, and nothing checks that a lane ran the step.
+  The section lives in `LANES.md`, so the layer needs the `lanes` layer: without it, the installer leaves
+  docledger out, and `inferred.docledger.evidence` says why. The step needs the docledger plugin and a
+  signed-in `claude` on the machine, and each run of it costs money.
   The installer never infers it on (owner ruling 2026-12-06). It is on only in three cases: the owner picks it,
   `.repo-gates.json` says `on`, or it is on disk already.
 

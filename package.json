@@ -1,6 +1,6 @@
 {
 	"name": "repo-gates",
-	"version": "0.2.1",
+	"version": "0.3.0",
 	"description": "One command to add a stamp-based pre-push gate, a merge-commit hook, and the process spine that goes with them, to any JS/TS repo.",
 	"type": "module",
 	"license": "MIT",
