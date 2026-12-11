@@ -1,6 +1,7 @@
 ---
 name: earn-the-green
-description: Use when a check, test, probe, gate or CI run reports success and that success is about to be believed - before merging on it, reporting it, or closing work. Audits whether a green was EARNED. Trigger: /earn-the-green, or asks like "is this actually verified", "can we trust this pass", "prove the test works".
+description: >-
+  Use when a check, test, probe, gate or CI run reports success and that success is about to be believed - before merging on it, reporting it, or closing work. Audits whether a green was EARNED. Trigger: /earn-the-green, or asks like "is this actually verified", "can we trust this pass", "prove the test works".
 ---
 
 # Earn the green

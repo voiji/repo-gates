@@ -1,6 +1,7 @@
 ---
 name: park-with-a-condition
-description: Use when deferring work, writing a TODO, adding a lint suppression or allowlist entry, recording a follow-up, or auditing a board/roadmap that keeps growing. Makes parked work come back instead of rotting. Trigger: /park-with-a-condition, or asks like "what did we forget", "why does this board only grow", "is this still needed".
+description: >-
+  Use when deferring work, writing a TODO, adding a lint suppression or allowlist entry, recording a follow-up, or auditing a board/roadmap that keeps growing. Makes parked work come back instead of rotting. Trigger: /park-with-a-condition, or asks like "what did we forget", "why does this board only grow", "is this still needed".
 ---
 
 # Park with a condition
