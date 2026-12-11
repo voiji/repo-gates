@@ -457,7 +457,7 @@ test('red-arm assertion comparison ignores quote style, a trailing comma and wra
 
 // Two things the skill hands the host to type, held against the real biome.
 test('the vitest setup snippet in tailor.md is biome-clean in one pass', { skip: bdSkip(NO_MODULES) }, () => {
-	const tailor = readFileSync(join(ROOT, 'skill', 'setup-gates', 'reference', 'tailor.md'), 'utf8');
+	const tailor = readFileSync(join(ROOT, 'skills', 'setup-gates', 'reference', 'tailor.md'), 'utf8');
 	const snippet = /```ts\n(import \{ afterAll \}[\s\S]*?)```/.exec(tailor)?.[1];
 	assert.ok(snippet, 'the snippet is not in tailor.md');
 	const dir = mkdtempSync(join(tmpdir(), 'repo-gates-snippet-'));

@@ -29,7 +29,7 @@ import { excludePluginInTsconfig } from '../lib/oxlint.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
-const SKILL = readFileSync(join(ROOT, 'skill/setup-gates/SKILL.md'), 'utf8');
+const SKILL = readFileSync(join(ROOT, 'skills/setup-gates/SKILL.md'), 'utf8');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const step = (n) => new RegExp(`## Step ${n}[\\s\\S]*?(?=\\n## )`).exec(SKILL)[0];
 

@@ -1,5 +1,5 @@
 {
-	"notOurs": ["payload/", "skill/"],
+	"notOurs": ["payload/", "skills/"],
 	"allowedPaths": {
 		"./tools/oxlint/anti-slop/index.ts": "test/oxlint.test.js writes a host's oxlint config into a fixture; the path is fixture data, not a claim about this repo"
 	}

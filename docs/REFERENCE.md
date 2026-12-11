@@ -539,13 +539,13 @@ If a `.strip-terms` file is present at the repository root, or `REPO_GATES_STRIP
 
 This repository formats its own code with oxfmt. The configuration is in `.oxfmtrc.json`: tabs, single quotes, and lines up to 200 columns. `npm run format` rewrites the files. `npm run format:check` fails on a file that differs, and CI runs the check. Both need Node `^20.19.0 || >=22.12.0`, the range of oxfmt. The formatter of a host stays the choice of the host: the installer wires the own formatter of the host as a gate.
 
-The configuration leaves out `*.md` (Markdown), `payload/`, `skill/`, `test/fixtures/`, `test/parity/fixtures/` and `package-lock.json`. The installer copies `payload/` into hosts, and the `scripts/repo-gates-files.json` of a host holds a hash of each payload file. A reformat there makes a re-run name each changed file as older than the payload. The fixtures are test input, byte for byte.
+The configuration leaves out `*.md` (Markdown), `payload/`, `skills/`, `test/fixtures/`, `test/parity/fixtures/` and `package-lock.json`. The installer copies `payload/` into hosts, and the `scripts/repo-gates-files.json` of a host holds a hash of each payload file. A reformat there makes a re-run name each changed file as older than the payload. The fixtures are test input, byte for byte.
 
 `.git-blame-ignore-revs` lists the commit that reformatted the tree. To make `git blame` skip it, run `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## The /setup-gates skill
 
-`skill/setup-gates/SKILL.md` is a skill that Claude Code and pi read. It drives this installer on a TypeScript repository on bun, pnpm, yarn or npm, chosen by lockfile. The repository need not be a web application. The skill refuses any other stack. "What is supported" above lists the hosts that it ran on.
+`skills/setup-gates/SKILL.md` is a skill that Claude Code and pi read. It drives this installer on a TypeScript repository on bun, pnpm, yarn or npm, chosen by lockfile. The repository need not be a web application. The skill refuses any other stack. "What is supported" above lists the hosts that it ran on.
 
 The skill reads `init --plan-json` and shows one table. The table lists the tools detected, each layer inferred on or off with its evidence, and each missing package. The skill then asks one question: install the inferred plan, or choose each option. To choose, the owner answers one set of checkboxes, asked at once. The set holds the layers and every package that a layer can bring. A ticked package is `install`, and an unticked one is `skip`. The owner writes `self` in the free-text answer. A committed `.repo-gates.json` on the host answers the question ahead of time (see "`--plan-json`" above). The skill writes that file only at the request of the owner.
 
