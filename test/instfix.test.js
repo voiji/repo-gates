@@ -67,8 +67,8 @@ test('with the oxc-parser package, --all copies them and the note names all gate
 	assert.match(out, /`mirrors` has no baseline/);
 });
 
-test('README upgrade section says reinstall needs --force', () => {
-	const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+test('reference upgrade section says reinstall needs --force', () => {
+	const readme = readFileSync(join(ROOT, 'docs', 'REFERENCE.md'), 'utf8');
 	const sec = readme.split('## Upgrading an existing `--with-drift` install')[1].split('\n## ')[0];
 	assert.match(sec, /needs `--force`/);
 });
