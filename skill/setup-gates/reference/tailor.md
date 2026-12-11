@@ -92,7 +92,7 @@ step 3 acted on them before the install commit, and they are not copied to `owed
 | `lefthook.yml already defines …` | merge the payload's block by hand, job by job; never replace the host's block |
 | `lefthook.yml lacks these jobs …` | add each printed job, as printed, under that hook block's `commands:` |
 | `scripts/gates.sh lacks …, and this run did NOT add …` or `… did NOT add its missing rows …` | add the named rows by hand: the command from `init --plan-json` `gates`, and for a held row its CI skip or background entry |
-| `lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it` | add the two printed lines under that block's `commands:` |
+| `lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it` (or `docledger-step`) | add the two printed lines under that block's `commands:` |
 | `The ci-skips gate is RED on this repo as installed` | settle each item it names: a gate row for the script, or its exemption entry with a reason |
 
 The vitest setup file, already formatted (three lines, a blank line before the call, so

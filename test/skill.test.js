@@ -380,6 +380,7 @@ test('no line of the skill tells an agent to run a bun or bunx command unconditi
 		'| bun | bun.lock, bun.lockb |': "the per-manager table row: bun's own commands, checked against PMS",
 		'bun-types': 'a package name that satisfies node types, a fact about the package',
 		'@types/bun': 'the same',
+		'| `bun --version` |': 'the preflight row of the docledger layer, run only when that layer is on: its checker is a Bun script',
 	};
 	// A known subcommand anywhere it is not part of a longer word (prose, list items and `run:` lines included), and any
 	// `bun <word>` or `bunx` straight after a backtick, a `$ ` prompt or a shell joiner. A line that merely starts with "bun" is not a command.
