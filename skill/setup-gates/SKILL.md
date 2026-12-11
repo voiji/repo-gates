@@ -231,7 +231,9 @@ from the step 1b object.
   repo-gates, whose drift row was `typescript`: it does not answer the `oxc-parser` row.
 - the `docledger` layer, with what it needs on the machine. It adds one section to `LANES.md`, "Last step
   of a lane: docledger": before a lane's branch merges, the lane reviews the docs and comments that it
-  changed with docledger. It adds no gate row and no script, and nothing checks that a lane ran the step.
+  changed with docledger. Its `docledger-step` gate row and merge hook refuse a lane that changes code
+  without a `docledger: reviewed <sha>` line in its lane report. That checks that the step was recorded,
+  not that the review ran.
   The section lives in `LANES.md`, so the layer needs the `lanes` layer: without it, the installer leaves
   docledger out, and `inferred.docledger.evidence` says why. The step needs the docledger plugin and a
   signed-in `claude` on the machine, and each run of it costs money.
@@ -626,6 +628,6 @@ second time, and why a newer payload is an upgrade, not a re-run.
   install has it.
 - `board-sync` and `e2e-freshness` are CI skips, by name and with a reason, in
   `scripts/gates.sh`.
-- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has), and review-undone with the board layer. A host with none of those linters or formatters gets no lint or format check at merge. Step 2 offers it `oxlint` and `oxfmt` for that.
+- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has). It also runs review-undone with the board layer, and docledger-step with the docledger layer. A host with none of those linters or formatters gets no lint or format check at merge. Step 2 offers it `oxlint` and `oxfmt` for that.
 - Gates whose manifest row is `unproven`, and the host's own gates, have no inversion
   here. They are reported as such.
