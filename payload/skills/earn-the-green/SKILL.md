@@ -15,10 +15,17 @@ gates, probes, property tests, CI, and in the fixes written to close earlier
 ones. Every single one was caught the same way: by asking what would make this
 red, and then making that happen.
 
+## Which greens to audit
+
+Always audit a green that something is about to stand on: a merge, a report to
+someone, a closed issue, a deleted fallback. A green nobody acts on yet can stay
+unaudited, but it must be reported as unaudited, never as passed.
+
 ## The five questions, in order
 
 Stop at the first one that fails. Each is cheap; the order is by how often it
-catches something.
+catches something. Questions after a failure are reported as **not reached**,
+not as passed.
 
 ### 1. Did it RUN?
 
@@ -147,8 +154,10 @@ structurally blind to a balanced miss-plus-add. **Diff the names.**
 For each claim audited, state:
 
 - the verdict line you read, quoted, and where it came from
-- which of the five questions it passed, and which you could not answer
-- the mutation you applied and what it did
+- which of the five questions it passed, which failed, which you could not
+  answer, and which were not reached
+- the mutation you applied and what it did, only when the check reached
+  question 3. A check that did not run or measured nothing has nothing to mutate.
 - **CONFIRMED by execution** or **PLAUSIBLE from reading** — never blur them
 
 An unaudited green is reported as unaudited. "Owed" means "not done".
