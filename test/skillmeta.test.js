@@ -12,13 +12,14 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKILLS = execFileSync('git', ['ls-files', '*SKILL.md'], { cwd: ROOT, encoding: 'utf8' })
-	.split('\n')
-	.filter(Boolean);
+const SKILLS = execFileSync('git', ['ls-files', '*SKILL.md'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
 
 test('the repository holds SKILL.md files to check', () => {
 	assert.ok(SKILLS.includes('skills/setup-gates/SKILL.md'), SKILLS.join(', '));
-	assert.ok(SKILLS.some((f) => f.startsWith('payload/skills/')), SKILLS.join(', '));
+	assert.ok(
+		SKILLS.some((f) => f.startsWith('payload/skills/')),
+		SKILLS.join(', '),
+	);
 });
 
 for (const file of SKILLS) {
