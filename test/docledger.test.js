@@ -65,10 +65,21 @@ const docledgerLine = (out) =>
 
 test('the docledger-step row is there exactly when the layer is on; the old row never', (t) => {
 	const dir = host(t);
-	for (const [flags, on] of [[[], false], [['--with-docledger'], false], [['--with-lanes', '--with-docledger'], true], [['--all'], false], [['--all', '--with-docledger'], true], [['--with-lanes', '--with-ai', '--with-docledger'], true]]) {
+	for (const [flags, on] of [
+		[[], false],
+		[['--with-docledger'], false],
+		[['--with-lanes', '--with-docledger'], true],
+		[['--all'], false],
+		[['--all', '--with-docledger'], true],
+		[['--with-lanes', '--with-ai', '--with-docledger'], true],
+	]) {
 		const json = planOf(dir, ...flags);
 		assert.ok(!json.gates.some((g) => g.name === 'docledger'), `${flags}: no old row`);
-		assert.equal(json.gates.some((g) => g.name === 'docledger-step'), on, `${flags}: docledger-step row ${on ? 'on' : 'off'}`);
+		assert.equal(
+			json.gates.some((g) => g.name === 'docledger-step'),
+			on,
+			`${flags}: docledger-step row ${on ? 'on' : 'off'}`,
+		);
 		const dry = init(dir, '--dry-run', ...flags);
 		assert.equal(dry.status, 0, dry.out);
 		assert.doesNotMatch(dry.out, /verify-receipt/, `${flags}: no receipt`);
