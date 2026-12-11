@@ -1,6 +1,7 @@
 ---
 name: one-fact-one-place
-description: Use to hunt and collapse duplicate derivations - one fact computed in two places where the copies can silently disagree. Run as a census over a codebase, or before/after any refactor that copies logic. Trigger: /one-fact-one-place, or asks like "find the clones", "why did these two disagree", "audit for drift", "is this derived twice".
+description: >-
+  Use to hunt and collapse duplicate derivations - one fact computed in two places where the copies can silently disagree. Run as a census over a codebase, or before/after any refactor that copies logic. Trigger: /one-fact-one-place, or asks like "find the clones", "why did these two disagree", "audit for drift", "is this derived twice".
 ---
 
 # One fact, one place
