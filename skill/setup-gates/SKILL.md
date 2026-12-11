@@ -231,7 +231,9 @@ from the step 1b object.
   repo-gates, whose drift row was `typescript`: it does not answer the `oxc-parser` row.
 - the `docledger` layer, with what it needs on the machine. It adds one section to `LANES.md`, "Last step
   of a lane: docledger": before a lane's branch merges, the lane reviews the docs and comments that it
-  changed with docledger. It adds no gate row and no script, and nothing checks that a lane ran the step.
+  changed with docledger. Its `docledger-step` gate row and merge hook refuse a lane that changes code
+  without a `docledger: reviewed <sha>` line in its lane report. That checks that the step was recorded,
+  not that the review ran.
   The section lives in `LANES.md`, so the layer needs the `lanes` layer: without it, the installer leaves
   docledger out, and `inferred.docledger.evidence` says why. The step needs the docledger plugin and a
   signed-in `claude` on the machine, and each run of it costs money.

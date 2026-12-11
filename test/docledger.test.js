@@ -1,5 +1,6 @@
-// The docledger layer (`--with-docledger`): a "Last step of a lane: docledger" section in LANES.md, and
-// nothing else. No gate row and no script, for any flags. It needs the lane parts, which write LANES.md.
+// The docledger layer (`--with-docledger`): a "Last step of a lane: docledger" section in LANES.md, and the
+// docledger-step gate row that refuses a lane with no recorded step (test/docledger-step.test.js judges the gate).
+// It needs the lane parts, which write LANES.md.
 // Opt-in: never inferred, never added by --all, kept at a re-run once LANES.md holds the section. A host
 // with the script of the old layer (a gate row that ran `docledger-check --verify-receipt`) keeps the layer
 // and gets a note that names what to remove by hand.
@@ -62,18 +63,21 @@ const docledgerLine = (out) =>
 		.map((l) => l.trim())
 		.find((l) => l.startsWith('docledger:')) ?? '';
 
-test('no flag set writes a docledger gate row or a docledger script', (t) => {
+test('the docledger-step row is there exactly when the layer is on; the old row never', (t) => {
 	const dir = host(t);
-	for (const flags of [[], ['--with-docledger'], ['--with-lanes', '--with-docledger'], ['--all'], ['--all', '--with-docledger'], ['--with-lanes', '--with-ai', '--with-docledger']]) {
+	for (const [flags, on] of [[[], false], [['--with-docledger'], false], [['--with-lanes', '--with-docledger'], true], [['--all'], false], [['--all', '--with-docledger'], true], [['--with-lanes', '--with-ai', '--with-docledger'], true]]) {
 		const json = planOf(dir, ...flags);
-		assert.ok(!json.gates.some((g) => g.name === 'docledger'), `${flags}: no row`);
+		assert.ok(!json.gates.some((g) => g.name === 'docledger'), `${flags}: no old row`);
+		assert.equal(json.gates.some((g) => g.name === 'docledger-step'), on, `${flags}: docledger-step row ${on ? 'on' : 'off'}`);
 		const dry = init(dir, '--dry-run', ...flags);
 		assert.equal(dry.status, 0, dry.out);
-		assert.doesNotMatch(dry.out, /check-docledger|verify-receipt/, `${flags}: no script, no receipt`);
+		assert.doesNotMatch(dry.out, /verify-receipt/, `${flags}: no receipt`);
 	}
 	const dir2 = installed(t, '--with-lanes', '--with-docledger');
 	assert.equal(existsSync(join(dir2, OLD_DOCLEDGER_SCRIPT)), false);
-	assert.doesNotMatch(readFileSync(join(dir2, 'scripts/gates.sh'), 'utf8'), /docledger/);
+	assert.ok(existsSync(join(dir2, 'scripts/check-docledger-step.mjs')));
+	assert.match(readFileSync(join(dir2, 'scripts/gates.sh'), 'utf8'), /check-docledger-step\.mjs/);
+	assert.match(readFileSync(join(dir2, 'lefthook.yml'), 'utf8'), /pre-merge-commit:[\s\S]*docledger-step:\n\s+run: node scripts\/check-docledger-step\.mjs/);
 });
 
 test('without --with-docledger: no section in LANES.md, and a line naming the flag; never inferred on', (t) => {
@@ -96,7 +100,7 @@ test('--with-lanes --with-docledger: the section is in LANES.md once, after the 
 	assert.ok(text.indexOf('## Lane teardown') < text.indexOf(DOCLEDGER_MARKER));
 	assert.ok(text.indexOf(DOCLEDGER_MARKER) < text.indexOf('## Lanes'));
 	assert.match(text, /docledger-check --print-diff --base <base>/);
-	assert.match(text, /Nothing checks that a lane ran this step\.\n\n## Lanes/);
+	assert.match(text, /not that the review ran or what it found\.\n\n## Lanes/);
 	// The process section points at it, and holds no copy of the steps.
 	const doc = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
 	assert.match(doc, /^5\. \*\*Run the last step of a lane\*\*, "Last step of a lane: docledger" in `LANES\.md`\.$/m);

@@ -124,7 +124,8 @@ Options:
                       baseline-commits gate that guards their baselines
   --with-docledger    a "Last step of a lane: docledger" section in LANES.md: a lane
                       reviews its docs and comments with docledger before it merges.
-                      Text only: no gate row, and nothing checks that a lane ran it.
+                      The docledger-step gate row and pre-merge-commit job refuse a
+                      lane that changes code with no \`docledger: reviewed <sha>\` line.
                       Needs the lane parts (--with-lanes). Once LANES.md holds the
                       section, a re-run keeps it without the flag. --all does not add it
   --with-verify-owed  .claude/hooks/block-owed-verification.sh + a PreToolUse hook
@@ -951,7 +952,12 @@ if (opts.drift) {
 	);
 }
 
-// --- the docledger layer: a section of LANES.md (lib/layers.js) ---
+// --- the docledger layer: a section of LANES.md (lib/layers.js), and the gate that it was followed ---
+if (opts.docledger) {
+	copy('scripts/check-docledger-step.mjs');
+	copy('scripts/lib/git-env.mjs');
+	copy('scripts/lib/git-reachable.mjs');
+}
 // A kept LANES.md was not rewritten above. The section is appended to it, as the process section is to CLAUDE.md.
 if (opts.docledger && !done.includes('LANES.md')) {
 	const abs = join(root, 'LANES.md');
@@ -967,7 +973,7 @@ if (layers.oldDocledger) {
 	notes.push(
 		`docledger: ${OLD_DOCLEDGER_SCRIPT} is the gate row of an older repo-gates. docledger no longer has\n` +
 			'    `--verify-receipt`, so that row fails with exit 2 once docledger-check is updated. The docledger layer\n' +
-			'    is a section of LANES.md now, with no gate row. repo-gates never deletes a host file. Remove these by hand:\n' +
+			'    is a section of LANES.md and the docledger-step row now. repo-gates never deletes a host file. Remove these by hand:\n' +
 			`      ${OLD_DOCLEDGER_SCRIPT}\n` +
 			'      in scripts/gates.sh, `docledger` in NAMES and its command in CMDS (at the same index)\n' +
 			'      in scripts/gates.sh, `docledger` in CI_SKIP_NAMES and its reason in CI_SKIP_WHY (at the same index)',
