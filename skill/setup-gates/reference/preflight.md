@@ -8,6 +8,7 @@ RUNS the tool or reads the version it reports, and a bare `ls` is not a check. A
 | command | expected output | a failure blocks | applies when |
 |---|---|---|---|
 | `bd --version` | `bd version <v>` | board layer: nothing of it installs, no `bd init` | `inferred.board.on`, or the owner picks the board layer |
+| `bun --version` | `1.4.4` or later | docledger layer: the lane step's checker, a Bun script (the layer and its gate still install) | `layers.docledger.on`, or the owner picks the docledger layer |
 | `node_modules/.bin/lefthook version` | a version | core: every git hook and the hook-receipts gate | `detected.lefthook` |
 | `node_modules/.bin/oxlint --version` | `Version: <v>` | core: the `slop-check` gate | `detected.oxlint` |
 | `node -e 'for (const n of ["oxlint","@oxlint/plugins"]) console.log(n, JSON.parse(require("fs").readFileSync("node_modules/" + n + "/package.json", "utf8")).version)'` | two lines, the same version | core: the anti-slop plugin (two versions, or a missing one, make oxlint refuse it) | `detected.oxlint` |

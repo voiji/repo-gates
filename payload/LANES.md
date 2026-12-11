@@ -68,12 +68,13 @@ is the user's, not a lane leak — do not kill it.
 ## Last step of a lane: docledger
 
 Before a lane's branch merges, the lane reviews the docs and comments that it changed with
-[docledger](https://github.com/voiji/docledger). This is the last step of every lane. The machine
-needs the docledger plugin and a signed-in `claude`.
+[docledger](https://github.com/voiji/docledger). This is the last step of every lane. docledger is
+a devDependency of this repository, and its checker needs Bun 1.4.4 or later on the machine. Any
+agent can do the step: the agent, or a fresh subagent, is the reviewer, and no other model is called.
 
 1. Commit the lane's work.
-2. Run the docledger skill on the branch diff against the base branch. The skill writes the diff
-   with `docledger-check --print-diff --base <base>` and says the rest.
+2. Follow `node_modules/docledger/skills/docledger/SKILL.md` on the branch diff against the base
+   branch. In Claude Code, the docledger plugin's skill is the same file.
 3. Fix each blocking finding, and commit the fixes. If a finding is wrong, do not dismiss it
    yourself: log it for the owner with the `dismiss:` line that docledger printed. A dismissal is
    the owner's decision.

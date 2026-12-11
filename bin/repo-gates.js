@@ -964,6 +964,23 @@ if (opts.docledger) {
 	copy('scripts/check-docledger-step.mjs');
 	copy('scripts/lib/git-env.mjs');
 	copy('scripts/lib/git-reachable.mjs');
+	// The step reads the skill and runs the checker from the package, so any agent can do it, not only one with the plugin.
+	if (!d.deps.docledger) {
+		missing.push({
+			part: 'docledger',
+			layers: ['docledger'],
+			packages: ['docledger'],
+			command: addCommand(d.pm, ['docledger']),
+			leaves: ['node_modules/docledger/skills/docledger/SKILL.md, the procedure the lane step follows', 'the docledger checker'],
+			needs: 'the machine also needs Bun 1.4.4 or later: the checker is a Bun script',
+		});
+		notes.push(
+			'docledger is not a dependency here. The lane step of LANES.md follows\n' +
+				'    node_modules/docledger/skills/docledger/SKILL.md, which is not there until:\n' +
+				`      ${addCommand(d.pm, ['docledger'])}\n` +
+				'    The checker also needs Bun 1.4.4 or later on the machine.',
+		);
+	}
 }
 // A kept LANES.md was not rewritten above. The section is appended to it, as the process section is to CLAUDE.md.
 if (opts.docledger && !done.includes('LANES.md')) {

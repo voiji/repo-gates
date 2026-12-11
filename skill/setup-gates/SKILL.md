@@ -174,7 +174,7 @@ a failure blocks: [reference/preflight.md](reference/preflight.md). Run each row
   in the plan needs is skipped: the agent does not stop for it. The "applies when" column of
   [reference/preflight.md](reference/preflight.md) gives, for each row, the key of the object that says so.
 - A missing prerequisite that is a row of `missingPackages` (a package: `lefthook`, `@oxlint/plugins`,
-  `vitest`, `oxc-parser`, `@types/node`, `@playwright/test`, `oxlint`, `oxfmt`) is not a STOP: it goes to the step 2 table as
+  `vitest`, `oxc-parser`, `@types/node`, `@playwright/test`, `oxlint`, `oxfmt`, `docledger`) is not a STOP: it goes to the step 2 table as
   that row, and the owner answers it there (`install`, `skip` or `self`). Where `node_modules` lacks the
   package of a tool the host does declare, say so beside the row.
 - A missing prerequisite that is not a row (`bd` where the board layer is wanted, a declared tool absent from
@@ -196,9 +196,10 @@ absent, and only with `--with-drift`. Take the plan once more with each layer th
 turned on. Then the question can offer every package beside the layers:
 
 ```sh
-node "$REPO_GATES_DIR/bin/repo-gates.js" init --with-lanes --with-drift --plan-json
+node "$REPO_GATES_DIR/bin/repo-gates.js" init --with-lanes --with-drift --with-docledger --plan-json
 ```
 
+`docledger` adds the `docledger` package, and it needs `lanes`, which is in the command too.
 The `board` and `ai` layers bring no package, so their flags are not in that command. Each one adds a refusal
 that the step 1b run does not have. If this run prints a `refusal`, STOP and report it, as for step 1b. Each row of this object's `missingPackages[]` names, in `layers`, the layers that bring it
 (an empty list: core, always offered). The table and the question take the missing packages from this
@@ -235,8 +236,10 @@ from the step 1b object.
   without a `docledger: reviewed <sha>` line in its lane report. That checks that the step was recorded,
   not that the review ran.
   The section lives in `LANES.md`, so the layer needs the `lanes` layer: without it, the installer leaves
-  docledger out, and `inferred.docledger.evidence` says why. The step needs the docledger plugin and a
-  signed-in `claude` on the machine, and each run of it costs money.
+  docledger out, and `inferred.docledger.evidence` says why. The step follows the skill file of the
+  `docledger` package, so any agent can run it: the agent, or a subagent it starts, is the reviewer.
+  The package is a row of the table (`docledger (docledger)`), and the machine needs Bun 1.4.4 or later
+  for its checker (reference/preflight.md). Each run of the step is a model run of that agent.
   The installer never infers it on (owner ruling 2026-12-06). It is on only in three cases: the owner picks it,
   `.repo-gates.json` says `on`, or it is on disk already.
 
