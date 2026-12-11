@@ -69,6 +69,16 @@ Every parked row owes:
 A row with the first three and not the fourth is the exhibit in table form. It
 reads as diligence and behaves as rot.
 
+## In an issue tracker (beads)
+
+A tracker makes the weak form the easy form: `bd defer --until=<date>` takes only
+a date, and a date is the weakest condition on the list above. So:
+
+- write the checkable condition into the issue itself (`--acceptance` or
+  `--notes`), as one of the forms above
+- use `--until` only as a backstop that forces a re-check, never as the condition
+- when the issue comes back, **evaluate the condition**. Do not just re-defer.
+
 ## A board is not a log
 
 Boards grow because lanes append and nothing retires. Split them:
@@ -82,6 +92,21 @@ without closing one — and closing is the only way the figure moves. Grandfathe
 existing debt into the baseline with the reason written *in the baseline file*,
 where the diff is the review.
 
+A minimal ratchet, as a gate step:
+
+```bash
+baseline=$(head -1 .ratchet/board-open-rows)   # line 1: the number; below it: why
+current=$(grep -c '^| open' BOARD.md || true)  # grep -c exits 1 on zero matches
+if [ "$current" -gt "$baseline" ]; then
+  echo "board grew: $current > $baseline"; exit 1
+elif [ "$current" -lt "$baseline" ]; then
+  echo "board shrank to $current: lower the baseline"
+fi
+echo "ratchet ok: $current open rows (baseline $baseline)"
+```
+
+The last line matters: a gate must print what it counted (see `/earn-the-green`).
+
 The one thing that legitimately grows a board is **transcription** — recording
 work that was already found but lived nowhere durable. Raise the baseline for
 that, deliberately and in writing. Never raise it to unblock yourself.
@@ -92,8 +117,9 @@ Two failures, both found by checking rather than assuming:
 
 - The inventory of everything rotting was itself in a scratchpad keyed by a
   session id, due to be deleted that night. **Review reports, findings files and
-  ledgers must live in the repository.** A report left in a session directory is
-  enforceable by nothing and provable by no one.
+  ledgers must live somewhere durable**: the repository, or the project's
+  tracker (beads) when that is where work is recorded. A report left in a
+  session directory is enforceable by nothing and provable by no one.
 - Once moved in, **nothing referenced it.** A document no always-loaded
   instruction names is a document a fresh session never opens. Point at it from
   the file every session reads.

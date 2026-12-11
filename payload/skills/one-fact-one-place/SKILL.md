@@ -83,6 +83,10 @@ chained cast (`as unknown as T`) switches off the only check that would notice.
 
 ## Method
 
+0. **Scope before sweeping.** On a large codebase, start with the
+   claimed-agreement grep (highest yield, above), then the lookalike predicates.
+   Write down which directories and fact kinds you did NOT sweep. That list
+   goes in the output, so nobody reads a partial census as a full one.
 1. **Rank already-drifted first.** A copy that is *currently wrong* beats a copy
    that merely could be. Report those with what the user sees.
 2. **Every finding needs a failure scenario**: which input makes the copies
@@ -122,6 +126,19 @@ chained cast (`as unknown as T`) switches off the only check that would notice.
   paths would have moved inputs onto a path whose companion defect was
   knowingly unfixed — reintroducing a just-fixed bug. Check what each copy's
   callers depend on before merging them.
+
+## Output
+
+A census document, written as you go (agents die mid-task), in a durable place
+that an always-loaded instruction names. See `/park-with-a-condition`. It holds:
+
+- **already drifted**: each with its failure scenario and what the user sees
+- **can drift**: each with the input that makes the copies disagree
+- **tidiness notes**: no failure scenario, ranked last and labelled as such
+- **legitimate copies**: where the divergence is the feature, and why
+- **checked and found clean**: what was swept and how
+- **not swept**: the scope list from Method step 0
+- **fixed in this pass**: each with the oracle that proves it (`/earn-the-green`)
 
 ## Mechanising it afterwards
 
