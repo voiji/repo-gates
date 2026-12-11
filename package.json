@@ -21,7 +21,8 @@
 		"lib",
 		"payload",
 		"LICENSE",
-		"README.md"
+		"README.md",
+		"docs/REFERENCE.md"
 	],
 	"engines": {
 		"node": ">=18"
