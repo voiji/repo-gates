@@ -628,6 +628,6 @@ second time, and why a newer payload is an upgrade, not a re-run.
   install has it.
 - `board-sync` and `e2e-freshness` are CI skips, by name and with a reason, in
   `scripts/gates.sh`.
-- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has), and review-undone with the board layer. A host with none of those linters or formatters gets no lint or format check at merge. Step 2 offers it `oxlint` and `oxfmt` for that.
+- The pre-merge-commit hook runs the host's own lint and format checks (biome, eslint, oxlint, prettier, oxfmt: whichever the repo has). It also runs review-undone with the board layer, and docledger-step with the docledger layer. A host with none of those linters or formatters gets no lint or format check at merge. Step 2 offers it `oxlint` and `oxfmt` for that.
 - Gates whose manifest row is `unproven`, and the host's own gates, have no inversion
   here. They are reported as such.

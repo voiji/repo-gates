@@ -114,7 +114,7 @@
 		"layer": "core",
 		"gate": true,
 		"prove": {
-			"plant": "with --with-lanes --with-docledger, a lane branch that changes a source file and whose docs/lanes/ report has no `docledger: reviewed <sha>` line, or a line whose commit a later source edit follows (test/docledger-step.test.js; green once the line names the commit after the last source edit, and the same lane is refused by the real pre-merge-commit hook)",
+			"plant": "with --with-lanes --with-docledger, a lane branch that changes a source file and whose docs/lanes/ report has no `docledger: reviewed <sha>` line, or a line whose commit a later source edit follows (test/docledger-step.test.js; green once the line names the commit after the last source edit, and the gate refuses the same lane when a GITHEAD_<sha> variable names it as the incoming head of a merge)",
 			"expectRed": "records no docledger step"
 		}
 	},
