@@ -315,7 +315,7 @@ the command reads the same on both runs. Step 2 also decides:
   `init` then merges into that settings file and appends to that `CLAUDE.md`.
 - **Edits steps 3 and 4 will make** (from the dry run's `host files:` and `notes:`; see
   [reference/tailor.md](reference/tailor.md)): each `NOT edited` line under `host files:`
-  (the installer edits a host file only under the one rule in the README, and prints the
+  (the installer edits a host file only under the one rule in docs/REFERENCE.md, and prints the
   exact entry for the ones it leaves), and the rest.
 
 **The dry run.** The command carries the layer flags of the answer, and `--with-board` exactly when

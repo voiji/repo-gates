@@ -168,11 +168,11 @@ test("B3: the Node floor of the parser gates is oxc-parser's own engines range, 
 	assert.ok(note('18.20.4').includes(OXC_PARSER_NODE));
 	// The Node note says what Node it judged and nothing about the setup skill: the note on the left-out gates says that, once.
 	assert.doesNotMatch(note('18.20.4'), /setup skill/);
-	assert.match(read(ROOT, 'README.md'), new RegExp(`Node \`${OXC_PARSER_NODE.replace(/[|^.]/g, '\\$&')}\``), 'the README states the floor');
+	assert.match(read(ROOT, 'docs/REFERENCE.md'), new RegExp(`Node \`${OXC_PARSER_NODE.replace(/[|^.]/g, '\\$&')}\``), 'the reference states the floor');
 });
 
-test('the README upgrade note says what the parity run compared and which files read differently', () => {
-	const note = read(ROOT, 'README.md').replace(/\s+/g, ' ');
+test('the reference upgrade note says what the parity run compared and which files read differently', () => {
+	const note = read(ROOT, 'docs/REFERENCE.md').replace(/\s+/g, ' ');
 	assert.match(note, /compared, for each declaration, the printed body text and its hash/);
 	for (const differs of ['an enum member with a numeric name', '`a?.b = 1`', 'a regular expression with a repeated flag', 'A legacy octal literal (`010`) stopped them before and is now read']) {
 		assert.ok(note.includes(differs), differs);

@@ -1,7 +1,7 @@
 // One rule for the five host files repo-gates touches (package.json `gates`,
 // .claude/settings.json, the oxlint config's ignorePatterns, biome.json's files.includes,
 // tsconfig.json's exclude): the installer edits the file, or it prints a note. The rule is
-// written once, in README.md; these tests hold each path to it.
+// written once, in docs/REFERENCE.md; these tests hold each path to it.
 //
 //   - each path's edit-or-note choice, with a byte compare of the host file: an edit inserts
 //     the entry and every other byte is the host's; a note writes nothing;
@@ -319,10 +319,10 @@ test('re-run: with every entry already there each of the five paths prints one `
 
 // ------------------------------------------------------------ the rule ---
 
-test("the rule is written once, in README.md, in at most five sentences, and the paths' notes point at it", () => {
-	const readme = readFileSync(join(HERE, '..', 'README.md'), 'utf8');
+test("the rule is written once, in docs/REFERENCE.md, in at most five sentences, and the paths' notes point at it", () => {
+	const readme = readFileSync(join(HERE, '..', 'docs', 'REFERENCE.md'), 'utf8');
 	const heading = /^#{2,4} The one rule for host files\n+([\s\S]*?)(?=\n#{1,4} |\n\n\|)/m.exec(readme);
-	assert.ok(heading, 'README.md has no "The one rule for host files" section');
+	assert.ok(heading, 'docs/REFERENCE.md has no "The one rule for host files" section');
 	const sentences = heading[1]
 		.replace(/`[^`]*`/g, 'X')
 		.split(/(?<=[.!?])\s+(?=[A-Z`])/)

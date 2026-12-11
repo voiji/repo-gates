@@ -2,7 +2,7 @@
 // `.oxlintrc.json`, `.oxlintrc.jsonc` and `oxlint.config.{ts,mts,js,mjs}` BELOW the root, and a file
 // is governed by the closest config only: the root's `ignorePatterns` no longer keeps the installed
 // files in that directory out of the lint (measured on oxlint 1.82.0, the version repo-gates borrows).
-// So the nested config is one more host file under the one rule (README.md, "The one rule for host
+// So the nested config is one more host file under the one rule (docs/REFERENCE.md, "The one rule for host
 // files"): entries relative to its OWN directory (nested `ignorePatterns` are relative to the config's
 // directory, not the root's), inserted into strict JSON, a note anywhere else, one `host files:` line each.
 //
