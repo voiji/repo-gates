@@ -110,16 +110,36 @@ test('--with-lanes --with-docledger: the section is in LANES.md once, after the 
 	assert.doesNotMatch(text, /repo-gates:/, 'the layer markers are resolved away');
 	assert.ok(text.indexOf('## Lane teardown') < text.indexOf(DOCLEDGER_MARKER));
 	assert.ok(text.indexOf(DOCLEDGER_MARKER) < text.indexOf('## Lanes'));
-	assert.match(text, /docledger-check --print-diff --base <base>/);
+	assert.match(text, /Follow `node_modules\/docledger\/skills\/docledger\/SKILL\.md`/);
+	assert.match(text, /Any\nagent can do the step/, 'no agent is named as the one that runs it');
 	assert.match(text, /not that the review ran or what it found\.\n\n## Lanes/);
 	// The process section points at it, and holds no copy of the steps.
 	const doc = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
 	assert.match(doc, /^5\. \*\*Run the last step of a lane\*\*, "Last step of a lane: docledger" in `LANES\.md`\.$/m);
-	assert.doesNotMatch(doc, /print-diff/);
+	assert.doesNotMatch(doc, /SKILL\.md/);
 	const json = planOf(dir, '--with-docledger');
 	assert.equal(json.layers.docledger.on, true);
 	assert.equal(json.layers.docledger.line, 'docledger: installed');
 	assert.equal(json.layers.docledger.prerequisites.met, true);
+});
+
+test('the docledger package is a missing-package row of the layer, offered like any other, and gone once it is a devDependency', (t) => {
+	const dir = installed(t, '--with-lanes');
+	assert.ok(!planOf(dir).missingPackages.some((m) => m.id === 'docledger'), 'no layer, no row');
+
+	const row = planOf(dir, '--with-docledger').missingPackages.find((m) => m.id === 'docledger');
+	assert.ok(row, 'the layer offers the package');
+	assert.deepEqual(row.layers, ['docledger']);
+	assert.equal(row.part, 'docledger');
+	assert.equal(row.command, 'npm i -D docledger');
+	assert.match(row.needs, /Bun 1\.4\.4 or later/);
+	const plan = planOf(dir, '--with-docledger');
+	assert.equal(plan.inferred.packages.find((p) => p.id === 'docledger').answer, 'skip', 'inferred mode installs no package but oxc-parser');
+
+	const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+	pkg.devDependencies = { ...pkg.devDependencies, docledger: '^0.3.0' };
+	writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+	assert.ok(!planOf(dir, '--with-docledger').missingPackages.some((m) => m.id === 'docledger'), 'declared: no row');
 });
 
 test('without the flag the process section has no pointer to the docledger step', (t) => {

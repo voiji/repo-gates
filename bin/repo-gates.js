@@ -652,6 +652,12 @@ if (receipts.on) {
 }
 
 // --- lefthook.yml: create, or append only the top-level keys it is missing ---
+// The gate jobs a layer puts in the pre-merge-commit block (lefthookBlocks, lib/plan.js), and what a
+// merge can land while a host's own block lacks one.
+const MERGE_GATE_JOBS = [
+	{ name: 'review-undone', on: board.on, script: 'scripts/check-review-undone.mjs', what: 'an undone review item' },
+	{ name: 'docledger-step', on: opts.docledger, script: 'scripts/check-docledger-step.mjs', what: 'an unrecorded docledger step' },
+];
 if (opts.lefthook) {
 	const blocks = lefthookBlocks(d, opts);
 	const abs = join(root, 'lefthook.yml');
@@ -689,9 +695,9 @@ if (opts.lefthook) {
 					`    Merge by hand if wanted; the block repo-gates would have written is in\n` +
 					`    the package under payload/, or re-run with --no-lefthook to stay quiet.`,
 			);
-			// The jobs repo-gates' block has and the host's lacks, as exact YAML. review-undone
-			// has its own note below, which also says what stays uncovered without it.
-			const lacking = missingLefthookJobs(existing, blocks).filter((j) => j.name !== 'review-undone');
+			// The jobs repo-gates' block has and the host's lacks, as exact YAML. The merge gate
+			// jobs have their own note below, which also says what stays uncovered without them.
+			const lacking = missingLefthookJobs(existing, blocks).filter((j) => !MERGE_GATE_JOBS.some((m) => m.name === j.name));
 			if (lacking.length) {
 				notes.push(
 					"lefthook.yml lacks these jobs that repo-gates' blocks have. Add each one under its\n" +
@@ -700,16 +706,17 @@ if (opts.lefthook) {
 				);
 			}
 		}
-		// The host's own pre-merge-commit block is kept, so the board layer's merge
-		// job is not in it: name the exact lines, and what is uncovered until then.
-		if (board.on && present.includes('pre-merge-commit') && !existing.includes('scripts/check-review-undone.mjs')) {
+		// The host's own pre-merge-commit block is kept, so a layer's merge gate job
+		// is not in it: name the exact lines, and what is uncovered until then.
+		for (const job of MERGE_GATE_JOBS) {
+			if (!job.on || !present.includes('pre-merge-commit') || existing.includes(job.script)) continue;
 			notes.push(
-				'lefthook.yml has its own pre-merge-commit block, so review-undone is NOT in it. Add\n' +
+				`lefthook.yml has its own pre-merge-commit block, so ${job.name} is NOT in it. Add\n` +
 					"    these two lines under that block's `commands:`, as printed (the job at four spaces):\n" +
-					'    review-undone:\n' +
-					'      run: node scripts/check-review-undone.mjs\n' +
-					'    Until they are added, an undone review item is caught by the gate run (the\n' +
-					'    review-undone row), but NOT at merge time: a merge can land it.',
+					`    ${job.name}:\n` +
+					`      run: node ${job.script}\n` +
+					`    Until they are added, ${job.what} is caught by the gate run (the\n` +
+					`    ${job.name} row), but NOT at merge time: a merge can land it.`,
 			);
 		}
 	}
@@ -722,8 +729,8 @@ if (opts.lefthook) {
 		// gets a lint job (plainOxlint, lib/plan.js), so only a host with none of the three reaches this.
 		// And with no lefthook dependency nothing runs a pre-merge-commit hook at all.
 		const noLint = 'No linter detected';
-		// What the block runs besides a lint: the format check, the board layer's review-undone.
-		const mergeRuns = [/^ {4}format:$/m.test(blocks['pre-merge-commit'] ?? '') && 'the format check', board.on && 'review-undone'].filter(Boolean).join(' and ');
+		// What the block runs besides a lint: the format check, and the layers' merge gate jobs.
+		const mergeRuns = [/^ {4}format:$/m.test(blocks['pre-merge-commit'] ?? '') && 'the format check', ...MERGE_GATE_JOBS.filter((j) => j.on).map((j) => j.name)].filter(Boolean).join(' and ');
 		notes.push(
 			(blocks['pre-merge-commit']
 				? d.deps.lefthook
@@ -957,6 +964,23 @@ if (opts.docledger) {
 	copy('scripts/check-docledger-step.mjs');
 	copy('scripts/lib/git-env.mjs');
 	copy('scripts/lib/git-reachable.mjs');
+	// The step reads the skill and runs the checker from the package, so any agent can do it, not only one with the plugin.
+	if (!d.deps.docledger) {
+		missing.push({
+			part: 'docledger',
+			layers: ['docledger'],
+			packages: ['docledger'],
+			command: addCommand(d.pm, ['docledger']),
+			leaves: ['node_modules/docledger/skills/docledger/SKILL.md, the procedure the lane step follows', 'the docledger checker'],
+			needs: 'the machine also needs Bun 1.4.4 or later: the checker is a Bun script',
+		});
+		notes.push(
+			'docledger is not a dependency here. The lane step of LANES.md follows\n' +
+				'    node_modules/docledger/skills/docledger/SKILL.md, which is not there until:\n' +
+				`      ${addCommand(d.pm, ['docledger'])}\n` +
+				'    The checker also needs Bun 1.4.4 or later on the machine.',
+		);
+	}
 }
 // A kept LANES.md was not rewritten above. The section is appended to it, as the process section is to CLAUDE.md.
 if (opts.docledger && !done.includes('LANES.md')) {
