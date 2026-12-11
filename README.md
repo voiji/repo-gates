@@ -60,7 +60,7 @@ Each layer is opt-in, and `init` never turns one on by itself. When your reposit
 | `--with-drift` | Gates that catch comments and docs that name a file or symbol that no longer exists, and ratchets on cloned test doubles and `as unknown as` casts. |
 | `--with-board` | A board of open work in [bd](https://github.com/gastownhall/beads), where every parked item names the condition that brings it back. Needs `bd` and a `.beads` folder. |
 | `--with-ai` | A process section in `CLAUDE.md` and four Claude Code skills. Also a hook that blocks `git push` while a doc says that a check is still owed. |
-| `--with-docledger` | A step in `LANES.md` that runs [docledger](https://github.com/voiji/docledger) on a lane before it merges. Needs `--with-lanes`. |
+| `--with-docledger` | A step in `LANES.md` that runs [docledger](https://github.com/voiji/docledger) on a lane before it merges, and a gate that refuses a lane that changes code without a record of that step. Needs `--with-lanes`. |
 
 `--all` adds every layer that your repository can take, except docledger.
 
