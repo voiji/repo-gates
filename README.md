@@ -64,14 +64,15 @@ Each layer is opt-in, and `init` never turns one on by itself. When your reposit
 
 `--all` adds every layer that your repository can take, except docledger.
 
-## Use it with Claude Code
+## Use it with Claude Code or pi
 
 `skill/setup-gates/` is a skill that drives the whole install. It reads the plan, shows you one table and asks you one question. Then it installs on a branch and proves each gate red and green in a throwaway clone. Link it from a clone of this repository:
 
 ```sh
 git clone https://github.com/voiji/repo-gates.git ~/repo-gates
-mkdir -p ~/.claude/skills
-ln -sfn ~/repo-gates/skill/setup-gates ~/.claude/skills/setup-gates
+mkdir -p ~/.agents/skills ~/.claude/skills
+ln -sfn ~/repo-gates/skill/setup-gates ~/.agents/skills/setup-gates   # pi reads this
+ln -sfn ~/.agents/skills/setup-gates ~/.claude/skills/setup-gates     # Claude Code reads this
 ```
 
 Then type `/setup-gates` in your repository.
