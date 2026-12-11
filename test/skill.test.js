@@ -1,4 +1,4 @@
-// The /setup-gates skill (skill/setup-gates/) is prose an agent runs
+// The /setup-gates skill (skills/setup-gates/) is prose an agent runs
 // command by command. It names repo-gates flags, environment variables and host
 // paths. Nothing else links those names to the installer, so a rename in bin/ or
 // lib/ would leave the skill telling an agent to run something that does not
@@ -13,7 +13,7 @@ import { test } from 'node:test';
 import { PMS } from '../lib/plan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SKILL_DIR = join(ROOT, 'skill', 'setup-gates');
+const SKILL_DIR = join(ROOT, 'skills', 'setup-gates');
 const SKILL = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8');
 const REFS = readdirSync(join(SKILL_DIR, 'reference')).map((f) => ({ f: `reference/${f}`, text: readFileSync(join(SKILL_DIR, 'reference', f), 'utf8') }));
 const DOCS = [{ f: 'SKILL.md', text: SKILL }, ...REFS];

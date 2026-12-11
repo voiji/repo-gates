@@ -346,7 +346,7 @@ for (const [pm, lock] of [
 }
 
 test('tailor.md names the same four lines, the dev command and the lease form for one spec', () => {
-	const tailor = readFileSync(join(ROOT, 'skill/setup-gates/reference/tailor.md'), 'utf8');
+	const tailor = readFileSync(join(ROOT, 'skills/setup-gates/reference/tailor.md'), 'utf8');
 	const row = tailor.split('\n').find((l) => l.startsWith('| `Dev-server port: …` |'));
 	for (const key of ['use.baseURL', 'webServer.port', 'webServer.command', 'webServer.reuseExistingServer', '<run> dev <sep>--port ${port} --strictPort'])
 		assert.ok(row.includes(key), `the Dev-server port row does not name ${key}`);

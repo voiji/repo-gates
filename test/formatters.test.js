@@ -25,7 +25,7 @@ import * as plan from '../lib/plan.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
-const PROVE = readFileSync(join(ROOT, 'skill', 'setup-gates', 'reference', 'prove.md'), 'utf8');
+const PROVE = readFileSync(join(ROOT, 'skills', 'setup-gates', 'reference', 'prove.md'), 'utf8');
 
 const NEEDS = ['.bin/prettier', '.bin/oxfmt', '.bin/oxlint', '.bin/biome', '.bin/lefthook'];
 const { dir: UP, skip } = borrow(NEEDS);

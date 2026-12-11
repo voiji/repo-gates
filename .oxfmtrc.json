@@ -4,5 +4,5 @@
 	"singleQuote": true,
 	"printWidth": 200,
 	"sortPackageJson": false,
-	"ignorePatterns": ["*.md", "payload/", "skill/", "test/fixtures/", "test/parity/fixtures/", "package-lock.json"]
+	"ignorePatterns": ["*.md", "payload/", "skills/", "test/fixtures/", "test/parity/fixtures/", "package-lock.json"]
 }

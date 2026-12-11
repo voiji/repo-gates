@@ -510,7 +510,7 @@ test('the stack the skill used to test with a node -e snippet is now facts of th
 
 // ------------------------------------------------------------------ the skill ---
 
-const SKILL_DIR = join(ROOT, 'skill', 'setup-gates');
+const SKILL_DIR = join(ROOT, 'skills', 'setup-gates');
 const SKILL = readFileSync(join(SKILL_DIR, 'SKILL.md'), 'utf8');
 const REFS = Object.fromEntries(readdirSync(join(SKILL_DIR, 'reference')).map((f) => [f, readFileSync(join(SKILL_DIR, 'reference', f), 'utf8')]));
 const ALL = [SKILL, ...Object.values(REFS)].join('\n');

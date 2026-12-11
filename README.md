@@ -66,14 +66,25 @@ Each layer is opt-in, and `init` never turns one on by itself. When your reposit
 
 ## Use it with Claude Code or pi
 
-`skill/setup-gates/` is a skill that drives the whole install. It reads the plan, shows you one table and asks you one question. Then it installs on a branch and proves each gate red and green in a throwaway clone. Link it from a clone of this repository:
+`skills/setup-gates/` is a skill that drives the whole install. It reads the plan, shows you one table and asks you one question. Then it installs on a branch and proves each gate red and green in a throwaway clone.
+
+The skill runs the installer from a clone of this repository, so you need a clone in both of the methods below. The first method links the skill from that clone:
 
 ```sh
 git clone https://github.com/voiji/repo-gates.git ~/repo-gates
 mkdir -p ~/.agents/skills ~/.claude/skills
-ln -sfn ~/repo-gates/skill/setup-gates ~/.agents/skills/setup-gates   # pi reads this
-ln -sfn ~/.agents/skills/setup-gates ~/.claude/skills/setup-gates     # Claude Code reads this
+ln -sfn ~/repo-gates/skills/setup-gates ~/.agents/skills/setup-gates   # pi reads this
+ln -sfn ~/.agents/skills/setup-gates ~/.claude/skills/setup-gates      # Claude Code reads this
 ```
+
+The second method installs the skill with the [skills](https://skills.sh) CLI, then tells it where the clone is:
+
+```sh
+npx skills add voiji/repo-gates --skill setup-gates
+export REPO_GATES_DIR=~/repo-gates
+```
+
+If `REPO_GATES_DIR` is not set, the skill asks you for the path of the clone. The installed skill must be the same version as the clone. If it is not, the skill stops, and you run `npx skills update setup-gates` or check out the matching commit in the clone.
 
 Then type `/setup-gates` in your repository.
 

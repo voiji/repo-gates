@@ -50,7 +50,7 @@ it when the project has no Playwright.
 
 | name | set by | holds |
 |---|---|---|
-| `REPO_GATES_DIR` | step 1 | the repo-gates git clone (the npm package has no skill folder and no git history) |
+| `REPO_GATES_DIR` | step 1 | the repo-gates git clone (the npm package and a `npx skills add` copy have no installer with git history) |
 | `HOME` | the login shell | used for the memory path |
 | `R` | step 2 | the rehearsal clone, when `bd init` is planned |
 | `LOG` | step 3 | the install log in the host's git directory |
@@ -78,22 +78,30 @@ Run every command from the host checkout's top level.
 
 **1a. Locate repo-gates.** Use the path the owner gives. Otherwise
 take `REPO_GATES_DIR` from the environment, else the repository this skill lives
-in. The skill is installed by symlink into that repository, so the default is the
-directory two levels above this SKILL.md with symlinks resolved (say which you used);
-the command takes the SKILL.md path you were given:
+in. A skill linked from a clone lives in that clone. So the default is the folder
+two levels above this SKILL.md, with symlinks resolved. Say which path you used.
+A skill installed with `npx skills add` is a copy outside any clone. Its default
+folder has no installer, and the first command below fails.
+The command takes the SKILL.md path you were given:
 
 ```sh
 export REPO_GATES_DIR="${REPO_GATES_DIR:-$(cd "$(dirname "$(realpath <path of this SKILL.md>)")/../.." && pwd)}"
 node "$REPO_GATES_DIR/bin/repo-gates.js" --help | head -1
-git -C "$REPO_GATES_DIR" status --porcelain -- bin lib payload
+git -C "$REPO_GATES_DIR" status --porcelain -- bin lib payload skills/setup-gates
 git -C "$REPO_GATES_DIR" rev-parse --short HEAD
+diff -r "$(dirname "$(realpath <path of this SKILL.md>)")" "$REPO_GATES_DIR/skills/setup-gates" && echo same-skill
 ```
 
 Expect `repo-gates — one command to install this repo's shipping gates.`, no
-status output, and a sha (record it as the PREFLIGHT sha: a check, not what the install commit or the receipt
-name; the installer prints that sha itself, step 3). A missing file: ask the owner
-where repo-gates is checked out. Status output: STOP. The payload you would install
-is not a reviewed commit.
+status output, a sha (record it as the PREFLIGHT sha: a check, not what the install commit or the receipt
+name; the installer prints that sha itself, step 3), and `same-skill`.
+
+- A missing file: ask the owner where repo-gates is cloned
+  (`git clone https://github.com/voiji/repo-gates.git`), and run the block again with that path.
+- Status output: STOP. The payload to install is not a reviewed commit.
+- A difference from `diff`: STOP. This skill is not the version of the installer it drives.
+  The owner runs `npx skills update setup-gates`, or checks out the clone's commit that
+  matches this skill.
 
 **1b. The plan, and the stack.** Run the installer's `--plan-json` from the host checkout's top
 level, with no layer flag. It writes nothing and prints the plan as one JSON object:

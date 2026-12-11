@@ -19,7 +19,7 @@ import { bdEnv } from './lib/home.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = join(HERE, '..', 'bin', 'repo-gates.js');
 const PAYLOAD = join(HERE, '..', 'payload');
-const TAILOR = join(HERE, '..', 'skill', 'setup-gates', 'reference', 'tailor.md');
+const TAILOR = join(HERE, '..', 'skills', 'setup-gates', 'reference', 'tailor.md');
 const { dir: MODULES, skip: NO_BORROW } = borrow(['lefthook/bin/index.js', 'oxlint/bin/oxlint', '@oxlint/plugins']);
 
 const env = () => {
@@ -218,7 +218,7 @@ test('real commits through lefthook. Withheld, a plant in the tree is never refu
 // The two documents the skill hands an agent say what the tests above measure. A revert of either
 // sentence passed every test before this one.
 test('SKILL.md and prove.md say the gate row and the slop job are withheld together, and how a withheld host is proven', () => {
-	const flat = (rel) => readFileSync(join(HERE, '..', 'skill', 'setup-gates', ...rel), 'utf8').replace(/\s+/g, ' ');
+	const flat = (rel) => readFileSync(join(HERE, '..', 'skills', 'setup-gates', ...rel), 'utf8').replace(/\s+/g, ' ');
 	const skill = flat(['SKILL.md']);
 	assert.ok(skill.includes('where init withheld `slop-check` because the host config did not load the plugin, it withheld the `slop` job too, and step 4 adds both'));
 	const prove = flat(['reference', 'prove.md']);
