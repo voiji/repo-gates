@@ -185,6 +185,14 @@ test('a re-run that cannot read scripts/gates.sh says to keep the job until the 
 	assert.doesNotMatch(r.stdout, /A row of scripts\/gates\.sh now runs it/);
 });
 
+test('a re-run over a gates.sh whose counts differ says no row runs the guard: the runner stops before any row', () => {
+	const r = init(installedBefore(CONFIG_JOB, (t) => t.replace(/^CMDS=\(\n/m, 'CMDS=(\n\t"echo extra"\n')));
+	assert.equal(r.status, 0, r.stderr);
+	assert.match(r.stdout, /did NOT add its missing rows, because NAMES has \d+ entries and CMDS has \d+/);
+	assert.match(r.stdout, /scripts\/gates\.sh has no row that runs it\. Keep the job/);
+	assert.doesNotMatch(r.stdout, /A row of scripts\/gates\.sh now runs it/);
+});
+
 test('a re-run over an installed row indented with spaces says a row runs the guard, and adds none', () => {
 	const dir = installedBefore(CONFIG_JOB, (t) => t.replace(/^\t"/gm, '  "'));
 	assert.match(readFileSync(join(dir, 'scripts/gates.sh'), 'utf8'), new RegExp(`^  "${ROW_CMD}"$`, 'm'), 'the plant: space indentation');

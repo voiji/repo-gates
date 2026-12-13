@@ -43,6 +43,7 @@ test('addGateRows: a file it cannot read unambiguously is refused and left as it
 	const r = addGateRows(uneven, [row('a'), row('b'), row('c')]);
 	assert.equal(r.text, uneven);
 	assert.match(r.refused, /NAMES has 2 entries and CMDS has 1/);
+	assert.deepEqual(r.runs, [], 'a refused file runs nothing');
 	assert.match(addGateRows('echo nothing\n', [row('a')]).refused, /no one-line NAMES/);
 });
 
