@@ -1,7 +1,8 @@
-// The pre-commit job that runs the drift guard must run it on a host whose vitest
-// config does not include tests/. The job's command is read back from the
-// lefthook.yml the installer wrote and run in a scratch host; this repository's own
+// The `drift-referents` gate row must run the drift guard on a host whose vitest
+// config does not include tests/. The row's command is read back from the
+// scripts/gates.sh the installer wrote and run in a scratch host; this repository's own
 // vitest is lent read-only through a symlinked node_modules (test/lib/borrow.js).
+// The guard is not a pre-commit job: the hook block the installer writes has none.
 import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -52,13 +53,18 @@ function host(shape) {
 	return dir;
 }
 
-/** Runs the installed pre-commit `drift-referents` job's command, as lefthook would, from the repo root. */
+/** Runs the installed `drift-referents` gate row's command, as scripts/gates.sh would, from the repo root. */
 function runJob(dir) {
-	const yml = readFileSync(join(dir, 'lefthook.yml'), 'utf8');
-	const line = yml.match(/^ {4}drift-referents:\n {6}run: (.*)$/m);
-	assert.ok(line, 'lefthook.yml has no drift-referents job');
-	const [exec, bin, ...args] = line[1].split(' ');
-	assert.equal(`${exec} ${bin}`, 'npx vitest', line[1]);
+	const sh = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
+	const names = sh.match(/^NAMES=\(([^)\n]*)\)$/m)[1].split(' ');
+	const cmds = sh
+		.match(/^CMDS=\(\n([\s\S]*?)\n\)$/m)[1]
+		.split('\n')
+		.map((l) => l.trim().replace(/^"|"$/g, ''));
+	const i = names.indexOf('drift-referents');
+	assert.ok(i >= 0, `scripts/gates.sh has no drift-referents row: ${names.join(' ')}`);
+	const [exec, bin, ...args] = cmds[i].split(' ');
+	assert.equal(`${exec} ${bin}`, 'npx vitest', cmds[i]);
 	const out = join(dir, '.vitest-out.json');
 	const r = spawnSync(VITEST, [...args, '--reporter=default', '--reporter=json', `--outputFile=${out}`], { cwd: dir, encoding: 'utf8' });
 	let json = null;
@@ -69,14 +75,16 @@ function runJob(dir) {
 }
 
 for (const shape of Object.keys(VITE_CONFIGS)) {
-	test(`drift job, host shape (${shape}): runs the guard's tests and exits 0 on a clean tree`, { skip: SKIP }, () => {
-		const r = runJob(host(shape));
+	test(`drift row, host shape (${shape}): runs the guard's tests and exits 0 on a clean tree`, { skip: SKIP }, () => {
+		const dir = host(shape);
+		assert.doesNotMatch(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /drift-referents/, 'the guard is not a pre-commit job');
+		const r = runJob(dir);
 		assert.doesNotMatch(r.text, /No test files found/);
 		assert.equal(r.status, 0, r.text.slice(0, 3000));
 		assert.ok(r.json && r.json.numPassedTests > 30 && r.json.numFailedTests === 0, r.text.slice(0, 3000));
 	});
 
-	test(`drift job, host shape (${shape}): a planted dead path exits 1 with the guard's own message`, { skip: SKIP }, () => {
+	test(`drift row, host shape (${shape}): a planted dead path exits 1 with the guard's own message`, { skip: SKIP }, () => {
 		const dir = host(shape);
 		// The comment is built in two pieces so that this file's own text names no dead path for the guard to read.
 		const dead = ['src', 'no-such-helper-anywhere.ts'].join('/');
@@ -86,6 +94,8 @@ for (const shape of Object.keys(VITE_CONFIGS)) {
 		assert.doesNotMatch(r.text, /No test files found/);
 		assert.equal(r.status, 1, r.text.slice(0, 3000));
 		assert.match(r.text, /no-such-helper-anywhere/);
+		// The manifest recipe's expectRed for tests/drift-referents.test.ts.
+		assert.ok(r.text.includes('names no file path that no tracked file resolves'), r.text.slice(0, 3000));
 		assert.equal(r.json.numFailedTests, 1);
 	});
 }
@@ -112,23 +122,75 @@ test('init --with-drift --dry-run on a plain vitest host lists the guard and its
 	assert.equal(wrote.indexOf(DRIFT_FILES[1]), wrote.indexOf(DRIFT_FILES[0]) + 1);
 });
 
-test("init --with-drift says where the guard runs: the pre-commit job always, the host's test gate only if its include reaches tests/", () => {
+test('init --with-drift says where the guard runs: the drift-referents gate row, not a pre-commit job', () => {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-driftjob-note-'));
 	git(dir, 'init', '-q');
 	put(dir, 'package.json', JSON.stringify({ name: 'fx', scripts: { test: 'vitest run' }, devDependencies: { vitest: '^5' } }));
 	const r = init(dir, '--dry-run');
-	assert.match(r.stdout, /drift guard runs in the pre-commit job/);
-	assert.match(r.stdout, /--no-verify/);
+	assert.match(r.stdout, /drift guard runs in the `drift-referents` gate row/);
+	assert.match(r.stdout, /It is not a pre-commit job/);
 	assert.match(r.stdout, /vitest run --config tests\/drift-referents\.vitest\.config\.ts/);
+	const plan = JSON.parse(init(dir, '--plan-json').stdout);
+	assert.deepEqual(
+		plan.gates.filter((g) => g.name === 'drift-referents').map((g) => g.cmd),
+		['npx vitest run --config tests/drift-referents.vitest.config.ts'],
+	);
 });
 
-test('a re-run over a lefthook.yml holding the old drift job line names the line to change', () => {
+const ROW_CMD = 'npx vitest run --config tests/drift-referents.vitest.config.ts';
+const CONFIG_JOB = `${ROW_CMD} --silent`;
+const OLDEST_JOB = 'npx vitest run tests/drift-referents.test.ts --silent';
+
+/** A host an earlier repo-gates installed: its lefthook.yml holds the pre-commit drift job `job`, and `edit` reshapes its scripts/gates.sh. */
+function installedBefore(job, edit = (t) => t) {
 	const dir = mkdtempSync(join(tmpdir(), 'rg-driftjob-old-'));
 	git(dir, 'init', '-q');
 	put(dir, 'package.json', JSON.stringify({ name: 'fx', scripts: { test: 'vitest run' }, devDependencies: { vitest: '^5' } }));
-	put(dir, 'lefthook.yml', 'pre-commit:\n  commands:\n    drift-referents:\n      run: npx vitest run tests/drift-referents.test.ts --silent\n');
+	put(dir, 'lefthook.yml', `pre-commit:\n  commands:\n    drift-referents:\n      run: ${job}\n`);
+	assert.equal(init(dir).status, 0);
+	const sh = join(dir, 'scripts/gates.sh');
+	writeFileSync(sh, edit(readFileSync(sh, 'utf8')));
+	return dir;
+}
+/** gates.sh as an install before the row existed wrote it: no drift-referents row. */
+const withoutRow = (t) => t.replace(/^(NAMES=\(.*?) drift-referents/m, '$1').replace(`\t"${ROW_CMD}"\n`, '');
+
+test('a re-run over an install without the row adds it, and names the old pre-commit job to delete', () => {
+	const dir = installedBefore(CONFIG_JOB, withoutRow);
+	assert.doesNotMatch(readFileSync(join(dir, 'scripts/gates.sh'), 'utf8'), /drift-referents/, 'the plant: no row before the re-run');
 	const r = init(dir);
 	assert.equal(r.status, 0, r.stderr);
-	assert.match(r.stdout, /npx vitest run --config tests\/drift-referents\.vitest\.config\.ts --silent/);
-	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /run: npx vitest run tests\/drift-referents\.test\.ts --silent/, "the host's own block is left as it was");
+	assert.match(r.stdout, /scripts\/gates\.sh \(\+ drift-referents\)/);
+	assert.match(readFileSync(join(dir, 'scripts/gates.sh'), 'utf8'), new RegExp(`^NAMES=\\(.* drift-referents[ )]`, 'm'));
+	assert.ok(r.stdout.includes(`lefthook.yml still runs the drift guard as a pre-commit job, \`${CONFIG_JOB}\``), r.stdout);
+	assert.match(r.stdout, /A row of scripts\/gates\.sh now runs it/);
+	assert.match(r.stdout, /or keep it: it checks the same thing/);
+	assert.ok(readFileSync(join(dir, 'lefthook.yml'), 'utf8').includes(`run: ${CONFIG_JOB}`), "the host's own block is left as it was");
+});
+
+test('a re-run over the oldest job line says that form refuses every commit on a narrow include', () => {
+	const r = init(installedBefore(OLDEST_JOB, withoutRow));
+	assert.equal(r.status, 0, r.stderr);
+	assert.ok(r.stdout.includes(`pre-commit job, \`${OLDEST_JOB}\``), r.stdout);
+	assert.match(r.stdout, /This old form also finds no test file/);
+	assert.doesNotMatch(r.stdout, /or keep it/);
+});
+
+test('a re-run that cannot read scripts/gates.sh says to keep the job until the row is there', () => {
+	const r = init(installedBefore(CONFIG_JOB, (t) => withoutRow(t).replace(/^NAMES=\(/m, 'NAMES=( \\\n')));
+	assert.equal(r.status, 0, r.stderr);
+	assert.match(r.stdout, /did NOT add its missing rows/);
+	assert.match(r.stdout, /scripts\/gates\.sh has no row that runs it\. Keep the job/);
+	assert.ok(r.stdout.includes(`drift-referents: NAMES gets drift-referents, CMDS gets "${ROW_CMD}"`), r.stdout);
+	assert.doesNotMatch(r.stdout, /A row of scripts\/gates\.sh now runs it/);
+});
+
+test('a re-run over a host row that runs the guard under another name adds no second row', () => {
+	const dir = installedBefore(CONFIG_JOB, (t) => t.replace(/^(NAMES=\(.*?) drift-referents/m, '$1 my-drift'));
+	const r = init(dir);
+	assert.equal(r.status, 0, r.stderr);
+	assert.doesNotMatch(r.stdout, /\+ drift-referents/);
+	const sh = readFileSync(join(dir, 'scripts/gates.sh'), 'utf8');
+	assert.equal(sh.split(`"${ROW_CMD}"`).length - 1, 1, 'the command runs once');
+	assert.match(r.stdout, /A row of scripts\/gates\.sh now runs it/);
 });

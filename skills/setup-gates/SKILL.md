@@ -502,8 +502,12 @@ git commit -m "chore: install repo-gates <source sha from the log's source: line
 git log -1 --format=%B
 ```
 
-The commit runs the host's hooks: lefthook's pre-commit (the biome fixer, the drift
-guard, oxlint), through bd's shims where bd owns the path. Never bypass a red hook. On a host where bd owns the hooks path, lefthook prints a box
+With the drift layer on, run the drift guard by hand first, with the command its note prints
+(`<exec> vitest run --config tests/drift-referents.vitest.config.ts`). It is a gate row, not a
+pre-commit job, so the commit does not run it. A dead name in one of the host's own files is a
+finding of the kind below: fix it in this commit.
+
+The commit runs the host's hooks: lefthook's pre-commit (the biome fixer, oxlint), through bd's shims where bd owns the path. Never bypass a red hook. On a host where bd owns the hooks path, lefthook prints a box
 on every commit (`core.hooksPath is set locally to … Skipping hook sync`): that is not
 an error, the hooks run through bd's shims.
 

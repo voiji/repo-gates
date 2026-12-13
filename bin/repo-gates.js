@@ -15,6 +15,7 @@ import {
 	browserReach,
 	browserReachArray,
 	bgGateLine,
+	driftGuardCmd,
 	ciSkipArrays,
 	ciSteps,
 	detect,
@@ -468,11 +469,15 @@ if (gates.every((g) => g.name === 'ci-skips')) {
 
 const gatesShExisted = existsSync(join(root, 'scripts/gates.sh'));
 copy('scripts/gates.sh', 'scripts/gates.sh', { exec: true });
+// Whether scripts/gates.sh runs a command once this run is done: the plan's rows on a
+// fresh install or --force, the host's own CMDS (with any rows added below) on a re-run.
+let gatesShRuns = (cmd) => gates.some((g) => g.cmd === cmd);
 // A re-run keeps an existing gates.sh, but a gate the plan now derives (a linter
 // added since, say) must still reach it: add the missing rows, remove nothing.
 if (gatesShExisted && !opts.force) {
 	const abs = join(root, 'scripts/gates.sh');
 	const merged = addGateRows(readFileSync(abs, 'utf8'), gates);
+	gatesShRuns = (cmd) => merged.text.includes(`\t"${cmd}"`);
 	if (merged.added.length) {
 		if (!opts.dryRun) writeFileSync(abs, merged.text);
 		done.push(`scripts/gates.sh (+ ${merged.added.join(', ')})`);
@@ -859,24 +864,33 @@ if (opts.drift) {
 	copy('tests/drift-referents.vitest.config.ts', 'tests/drift-referents.vitest.config.ts', { layer: 'drift' });
 	const driftNeeds = driftFacts(d);
 	if (!driftNeeds.vitest) {
-		missing.push({ part: 'drift', layers: ['drift'], packages: ['vitest'], command: addCommand(d.pm, ['vitest']), leaves: vitestBrings(d) });
+		missing.push({ part: 'drift', layers: ['drift'], packages: ['vitest'], command: addCommand(d.pm, ['vitest']), leaves: [...vitestBrings(d), 'the drift-referents gate'] });
 		notes.push('The drift guard is a vitest test and vitest was not detected — it will not run.');
 	} else {
+		const cmd = driftGuardCmd(d.pm);
 		notes.push(
-			'The drift guard runs in the pre-commit job, through tests/drift-referents.vitest.config.ts,\n' +
-				'    so it runs whatever include your vitest config sets. Your own `test` gate runs it only if\n' +
-				'    that include reaches tests/; if it does not, a commit made with --no-verify, or a clone\n' +
-				'    without lefthook, is not checked by it. To check it in the gate set too, add a gate row:\n' +
-				`      ${d.pm.exec} vitest run --config tests/drift-referents.vitest.config.ts`,
+			'The drift guard runs in the `drift-referents` gate row of scripts/gates.sh, through\n' +
+				'    tests/drift-referents.vitest.config.ts, so it runs whatever include your vitest config\n' +
+				'    sets. It is not a pre-commit job: a dead name goes red at the next gate run. To see it\n' +
+				`    sooner, run it by hand:\n      ${cmd}`,
 		);
-		// A lefthook.yml written before the run config existed keeps its old job line.
-		const oldJob = `${d.pm.exec} vitest run tests/drift-referents.test.ts --silent`;
+		// A lefthook.yml an earlier install wrote keeps its pre-commit drift job: a re-run
+		// never rewrites a block that exists. Name the lines, and say when they may go.
 		const ymlPath = join(root, 'lefthook.yml');
-		if (opts.lefthook && existsSync(ymlPath) && readFileSync(ymlPath, 'utf8').includes(oldJob)) {
+		const oldJob = opts.lefthook && existsSync(ymlPath) ? readFileSync(ymlPath, 'utf8').match(/^ {4}drift-referents:\n {6}run: (.*)$/m) : null;
+		if (oldJob) {
 			notes.push(
-				`lefthook.yml still runs the drift guard as \`${oldJob}\`, which finds no test file\n` +
-					'    when your vitest include leaves out tests/. Change that line to:\n' +
-					`      ${d.pm.exec} vitest run --config tests/drift-referents.vitest.config.ts --silent`,
+				gatesShRuns(cmd)
+					? `lefthook.yml still runs the drift guard as a pre-commit job, \`${oldJob[1]}\`.\n` +
+							'    A row of scripts/gates.sh now runs it, and repo-gates no longer writes the job.\n' +
+							'    Delete the job (its `drift-referents:` line, its `run:` line and the comment above\n' +
+							'    them) to stop paying for it on every commit' +
+							(oldJob[1].includes('--config')
+								? ', or keep it: it checks the same thing.'
+								: '. This old form also finds no test file when\n    your vitest include leaves out tests/, and then refuses every commit.')
+					: `lefthook.yml runs the drift guard as a pre-commit job, \`${oldJob[1]}\`, and\n` +
+							'    scripts/gates.sh has no row that runs it. Keep the job until scripts/gates.sh has the row:\n' +
+							`      drift-referents: NAMES gets drift-referents, CMDS gets "${cmd}"`,
 			);
 		}
 	}

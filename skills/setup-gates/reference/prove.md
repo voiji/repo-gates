@@ -27,7 +27,7 @@ To match a row of the gate run (`NAMES` in `scripts/gates.sh`) to its manifest r
 use the script its command runs (`node scripts/check-temp-dirs.mjs` is
 `scripts/check-temp-dirs.mjs`). `slop-check` is `tools/oxlint/anti-slop/index.ts`.
 `e2e-discovery` is `scripts/e2e-integrity.sh`. `scripts/check-gates.sh` is the
-pre-push check, and `tests/drift-referents.test.ts` runs in pre-commit, and
+pre-push check. `tests/drift-referents.test.ts` is the `drift-referents` row, and it also runs
 inside `test` when the host's vitest include reaches `tests/`. A row whose command runs no
 repo-gates file (`dedupe-check`, `biome-check`, `type-check`, `test`, `build`) is the host's own gate. Report it
 under "host gates", not proven here. Three such rows are proven all the same,
@@ -80,7 +80,7 @@ but the install may run lefthook's postinstall, which writes `pre-commit`, `comm
 `pre-merge-commit` and `pre-push` into the clone's `.git/hooks`. Whether it did depends on
 the package manager and its settings (see preflight.md): look in the clone's `.git/hooks`
 before you rely on either answer. If lefthook's hooks are there, a commit there runs
-the host's biome fixer, the drift guard and oxlint, and carries a `Hook-Receipt`;
+the host's biome fixer and oxlint, and carries a `Hook-Receipt`;
 a plant the hooks refuse is refused (the anti-slop plant is blocked by the
 pre-commit `slop` job, and the review-undone merge by the pre-merge-commit). The `slop`
 job is there only where the config loaded the anti-slop plugin when init ran, or after step 4

@@ -392,7 +392,10 @@
 		"payload": "tests/drift-referents.test.ts",
 		"layer": "core",
 		"gate": true,
-		"unproven": "no inversion recipe yet; recipes land in rollout step 2-4"
+		"prove": {
+			"plant": "append a comment naming src/no-such-helper-anywhere.ts to a tracked source file and git add it, then run the drift-referents row's command",
+			"expectRed": "names no file path that no tracked file resolves"
+		}
 	},
 	{
 		"payload": "tests/drift-referents.vitest.config.ts",
