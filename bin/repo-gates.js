@@ -477,7 +477,7 @@ let gatesShRuns = (cmd) => gates.some((g) => g.cmd === cmd);
 if (gatesShExisted && !opts.force) {
 	const abs = join(root, 'scripts/gates.sh');
 	const merged = addGateRows(readFileSync(abs, 'utf8'), gates);
-	gatesShRuns = (cmd) => merged.text.includes(`\t"${cmd}"`);
+	gatesShRuns = (cmd) => merged.runs.includes(cmd);
 	if (merged.added.length) {
 		if (!opts.dryRun) writeFileSync(abs, merged.text);
 		done.push(`scripts/gates.sh (+ ${merged.added.join(', ')})`);

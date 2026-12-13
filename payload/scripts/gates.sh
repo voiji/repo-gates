@@ -225,7 +225,8 @@ ci_skip_reason() {
 # the runner, and it says that it waits. It runs before the background row starts
 # and before the first serial row, so neither starts into the load.
 #
-#   GATES_MAX_LOAD=<number>      start only below this 1-minute load average.
+#   GATES_MAX_LOAD=<number>      start only below this 1-minute load average
+#                                (above 0: no load is below 0).
 #                                Default: 4 x the logical CPU count, a ratio so
 #                                that a bigger machine allows more.
 #   GATES_MAX_LOAD=off           do not wait, and say nothing
@@ -242,6 +243,9 @@ ci_skip_reason() {
 # The wait is not a retry. A row that still goes red at low load is not load noise:
 # run it again once at low load, and if it goes red a second time, diagnose it
 # rather than retry it.
+# load_now — the 1-minute load average, with a decimal POINT. sysctl follows the
+# locale (de_DE prints "{ 35,32 28,29 27,19 }"), so it runs under LC_ALL=C, and a
+# comma that still arrives is read as the decimal mark it is.
 load_now() {
 	if [ -n "${GATES_TEST_LOAD_FILE:-}" ]; then
 		tr -d ' \n' <"$GATES_TEST_LOAD_FILE" 2>/dev/null
@@ -249,8 +253,8 @@ load_now() {
 		cut -d' ' -f1 /proc/loadavg
 	else
 		# macOS and the BSDs: "{ 1.58 1.71 2.00 }"
-		sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'
-	fi
+		LC_ALL=C sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | LC_ALL=C awk '{print $1}'
+	fi | tr ',' '.'
 }
 wait_for_load() {
 	local max poll now cpus
@@ -261,8 +265,9 @@ wait_for_load() {
 		cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null)"
 		[[ "$cpus" =~ ^[0-9]+$ ]] && [ "$cpus" -gt 0 ] || cpus=1
 		max=$((cpus * 4))
-	elif ! [[ "$max" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
-		echo "gates: GATES_MAX_LOAD must be a number or 'off', not '$max'." >&2
+	elif ! [[ "$max" =~ ^[0-9]+([.][0-9]+)?$ ]] || ! LC_ALL=C awk -v m="$max" 'BEGIN { exit !(m > 0) }'; then
+		# 0 is refused too: no load is below it, so the run would never start.
+		echo "gates: GATES_MAX_LOAD must be a number above 0 or 'off', not '$max'." >&2
 		return 2
 	fi
 	poll="${GATES_LOAD_POLL_SECONDS:-30}"
@@ -276,7 +281,7 @@ wait_for_load() {
 			echo "  (could not read the load average ('$now'), so not waiting for it)"
 			return 0
 		fi
-		awk -v n="$now" -v m="$max" 'BEGIN { exit !(n < m) }' && return 0
+		LC_ALL=C awk -v n="$now" -v m="$max" 'BEGIN { exit !(n < m) }' && return 0
 		echo "  (WAITING: the 1-minute load average $now is not below $max; next reading in ${poll}s. GATES_MAX_LOAD sets the threshold, GATES_MAX_LOAD=off skips the wait.)"
 		sleep "$poll"
 	done

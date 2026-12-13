@@ -185,6 +185,16 @@ test('a re-run that cannot read scripts/gates.sh says to keep the job until the 
 	assert.doesNotMatch(r.stdout, /A row of scripts\/gates\.sh now runs it/);
 });
 
+test('a re-run over an installed row indented with spaces says a row runs the guard, and adds none', () => {
+	const dir = installedBefore(CONFIG_JOB, (t) => t.replace(/^\t"/gm, '  "'));
+	assert.match(readFileSync(join(dir, 'scripts/gates.sh'), 'utf8'), new RegExp(`^  "${ROW_CMD}"$`, 'm'), 'the plant: space indentation');
+	const r = init(dir);
+	assert.equal(r.status, 0, r.stderr);
+	assert.doesNotMatch(r.stdout, /\+ drift-referents/);
+	assert.match(r.stdout, /A row of scripts\/gates\.sh now runs it/);
+	assert.doesNotMatch(r.stdout, /has no row that runs it/);
+});
+
 test('a re-run over a host row that runs the guard under another name adds no second row', () => {
 	const dir = installedBefore(CONFIG_JOB, (t) => t.replace(/^(NAMES=\(.*?) drift-referents/m, '$1 my-drift'));
 	const r = init(dir);

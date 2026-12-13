@@ -423,6 +423,14 @@ test('load wait: above the threshold it says it waits, before any row runs, and 
 	assert.doesNotMatch(calm.out, /WAITING/);
 });
 
+test('load wait: a load printed with a decimal comma (a de_DE or pl_PL locale) is read, not skipped', () => {
+	const dir = installed();
+	const r = loaded(dir, '9,5', { GATES_MAX_LOAD: '5', LC_ALL: 'de_DE.UTF-8' }, { then: '0,5' });
+	assert.equal(r.status, 0, r.out);
+	assert.match(r.out, /WAITING: the 1-minute load average 9\.5 is not below 5/);
+	assert.doesNotMatch(r.out, /could not read/);
+});
+
 test('load wait: the default threshold is 4 x the logical CPU count', () => {
 	const dir = installed();
 	const env = { ...process.env };
@@ -452,8 +460,12 @@ test('load wait: a GATES_MAX_LOAD or poll that is not a number stops the run bef
 	const dir = installed();
 	const bad = loaded(dir, '0.5', { GATES_MAX_LOAD: 'high' });
 	assert.equal(bad.status, 2, bad.out);
-	assert.match(bad.out, /GATES_MAX_LOAD must be a number or 'off', not 'high'/);
+	assert.match(bad.out, /GATES_MAX_LOAD must be a number above 0 or 'off', not 'high'/);
 	assert.doesNotMatch(bad.out, /ci-skips/);
+	// 0 is a number, and no load is below it: refused, not a run that never starts.
+	const zero = loaded(dir, '0.5', { GATES_MAX_LOAD: '0.0' }, { timeout: 10000 });
+	assert.equal(zero.status, 2, zero.out);
+	assert.match(zero.out, /GATES_MAX_LOAD must be a number above 0 or 'off', not '0\.0'/);
 	const poll = loaded(dir, '0.5', { GATES_MAX_LOAD: '5', GATES_LOAD_POLL_SECONDS: '0' });
 	assert.equal(poll.status, 2, poll.out);
 	assert.match(poll.out, /GATES_LOAD_POLL_SECONDS must be a whole number of seconds from 1, not '0'/);
