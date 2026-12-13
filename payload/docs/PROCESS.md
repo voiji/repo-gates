@@ -34,6 +34,12 @@ Run this loop for every substantive change; scale ceremony to the tier above.
 5. **Execute task by task**: a fresh implementer per task (the cheapest model that
    fits), then a per-task ADVERSARIAL review (spec and quality), then a fix loop until
    clean. Hand briefs, reports and diffs over as FILES, not pasted context.
+   **Stop patching after the second bad fix round.** When a fix round itself adds a
+   new defect, and that happens a second time in the same review loop, do not write a
+   third patch. Treat it as a design fork: re-plan that seam, record the fork with
+   the failing case attached where open work is recorded, and do not merge until the
+   seam is planned. A fix that makes a new defect is evidence that the seam, not the
+   line, is wrong.
 6. **Final whole-branch review** by the most capable reviewer, for the cross-task and
    invariant view.
 7. **PR loop**: push → watch CI and chase every red → handle review comments (verify
@@ -94,6 +100,12 @@ git push             # no pre-push hook checks the stamp here: run the gates fir
 **What the gate set is, is `NAMES` in `scripts/gates.sh`, and that is the only place
 it is written down.** A hand-copied list here would go stale the moment a gate lands.
 Run `@@GATES_CMD@@`; it prints every row.
+
+The runner waits for a low load average before its first row, and prints that it
+waits (`GATES_MAX_LOAD` sets the threshold; `scripts/gates.sh` says how). **A row that
+goes red twice at low load gets a diagnosis, not a retry.** One re-run at low load
+tells load noise from a real failure. A second red is not noise: find the cause, and
+record it as open work if it cannot be fixed now.
 
 The gates are a COMMAND, not a hook, because git resolves remote refs before it
 invokes `pre-push` — a long hook leaves that connection idle and the push dies of

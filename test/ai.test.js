@@ -131,6 +131,9 @@ test('the process section: no board text without the board layer, no lane text w
 	assert.match(doc, /## Delivery loop/);
 	assert.match(doc, /## Principles/);
 	assert.match(doc, /block-owed-verification\.sh` refuses/);
+	// The two process rules of 2026-12-13: the review-loop fork, and a red twice at low load.
+	assert.match(doc, /\*\*Stop patching after the second bad fix round\.\*\*/);
+	assert.match(doc, /\*\*A row that\s+goes red twice at low load gets a diagnosis, not a retry\.\*\*/);
 
 	const lanes = host();
 	assert.equal(init(lanes, ['--with-ai', '--with-lanes']).status, 0);
