@@ -70,6 +70,10 @@ process.env.HOME = home;
 process.env.XDG_CONFIG_HOME = join(home, '.config');
 process.env.GIT_CONFIG_GLOBAL = join(home, '.gitconfig');
 process.env.GIT_CONFIG_NOSYSTEM = '1';
+// scripts/gates.sh waits for a low load average before its first row, with no time limit.
+// A test that runs it must not wait on how busy this machine is: the wait is off here, and
+// the tests of the wait itself set GATES_MAX_LOAD and read the load from a file.
+process.env.GATES_MAX_LOAD = 'off';
 
 const cleanup = () => rmSync(root, { recursive: true, force: true });
 process.on('exit', cleanup);

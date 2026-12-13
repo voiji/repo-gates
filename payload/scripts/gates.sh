@@ -24,6 +24,7 @@
 #         bash scripts/gates.sh --no-stamp  (every gate runs, nothing is written)
 #         GATES_SERIAL=1 bash scripts/gates.sh   (no background gate: every row in series)
 #         GATES_BG_NICE=<0-19> bash scripts/gates.sh   (niceness of the background gate)
+#         GATES_MAX_LOAD=<n|off> bash scripts/gates.sh (start below this load; see the wait below)
 #
 # ── WHY CI RUNS THIS SCRIPT ─────────────────────────────────────────────────
 # In the repo this came from, the CI workflow once ran four hand-copied
@@ -214,6 +215,75 @@ ci_skip_reason() {
 	done
 	return 1
 }
+
+# ── WAIT FOR LOW LOAD BEFORE THE FIRST ROW ─────────────────────────────────
+# A run started into a loaded machine (other worktrees building, a browser sweep,
+# another gate run) turns timing-sensitive rows red for a reason that is not in the
+# code: a test with a wall-clock bound, an import that times out. In the repository
+# these gates came from, that noise held finished merges back for hours, and the
+# person merging was already waiting for low load by hand. So the wait is part of
+# the runner, and it says that it waits. It runs before the background row starts
+# and before the first serial row, so neither starts into the load.
+#
+#   GATES_MAX_LOAD=<number>      start only below this 1-minute load average.
+#                                Default: 4 x the logical CPU count, a ratio so
+#                                that a bigger machine allows more.
+#   GATES_MAX_LOAD=off           do not wait, and say nothing
+#   GATES_LOAD_POLL_SECONDS=<n>  seconds between readings, default 30
+#   GATES_TEST_LOAD_FILE=<path>  read the load from this file, not the machine;
+#                                it exists for this script's tests only
+#
+# `--ci` does not wait: a CI runner has nothing else on it, and a CI job must not
+# hang on a number. There is no time limit, because a run started into a load that
+# is known to turn rows red costs more than the wait; Ctrl-C ends it. A load that
+# cannot be read is said so and not waited for: the wait schedules a run, it is
+# never the reason a run cannot start.
+#
+# The wait is not a retry. A row that still goes red at low load is not load noise:
+# run it again once at low load, and if it goes red a second time, diagnose it
+# rather than retry it.
+load_now() {
+	if [ -n "${GATES_TEST_LOAD_FILE:-}" ]; then
+		tr -d ' \n' <"$GATES_TEST_LOAD_FILE" 2>/dev/null
+	elif [ -r /proc/loadavg ]; then
+		cut -d' ' -f1 /proc/loadavg
+	else
+		# macOS and the BSDs: "{ 1.58 1.71 2.00 }"
+		sysctl -n vm.loadavg 2>/dev/null | tr -d '{}' | awk '{print $1}'
+	fi
+}
+wait_for_load() {
+	local max poll now cpus
+	max="${GATES_MAX_LOAD:-}"
+	# Off is silent: the caller asked for it, and the runner's output stays the same.
+	[ "$max" = off ] && return 0
+	if [ -z "$max" ]; then
+		cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null)"
+		[[ "$cpus" =~ ^[0-9]+$ ]] && [ "$cpus" -gt 0 ] || cpus=1
+		max=$((cpus * 4))
+	elif ! [[ "$max" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+		echo "gates: GATES_MAX_LOAD must be a number or 'off', not '$max'." >&2
+		return 2
+	fi
+	poll="${GATES_LOAD_POLL_SECONDS:-30}"
+	if ! [[ "$poll" =~ ^[0-9]+$ ]] || [ "$poll" -lt 1 ]; then
+		echo "gates: GATES_LOAD_POLL_SECONDS must be a whole number of seconds from 1, not '$poll'." >&2
+		return 2
+	fi
+	while :; do
+		now="$(load_now)"
+		if ! [[ "$now" =~ ^[0-9]+([.][0-9]+)?$ ]]; then
+			echo "  (could not read the load average ('$now'), so not waiting for it)"
+			return 0
+		fi
+		awk -v n="$now" -v m="$max" 'BEGIN { exit !(n < m) }' && return 0
+		echo "  (WAITING: the 1-minute load average $now is not below $max; next reading in ${poll}s. GATES_MAX_LOAD sets the threshold, GATES_MAX_LOAD=off skips the wait.)"
+		sleep "$poll"
+	done
+}
+if [ "$CI_MODE" -eq 0 ]; then
+	wait_for_load || exit 2
+fi
 
 LOGDIR="$(git rev-parse --git-dir)/gates-logs"
 mkdir -p "$LOGDIR"
