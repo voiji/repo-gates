@@ -62,6 +62,10 @@ orchestrator can call an audit, and the agent that built the change never does i
    a dry run without `--yes`)
 <!-- /repo-gates:lanes -->
    → update memory.
+<!-- repo-gates:board -->
+   Here "update memory" means `bd remember`: bd holds the facts, and no MEMORY.md
+   file holds them.
+<!-- /repo-gates:board -->
 
 ## Values are ACCEPTANCE CRITERIA, not aspirations
 

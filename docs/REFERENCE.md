@@ -353,7 +353,7 @@ The layer writes the process section in `CLAUDE.md` or `AGENTS.md`. The section 
 
 The layer merges PreToolUse hooks into `.claude/settings.json` (the rule above). A file that is not strict JSON gets a note that also stops the install, because the installer installs the hook scripts to register them. The hooks are the `VERIFY-OWED` hook and, with the lanes layer, `scripts/hooks/lane-first-guard.mjs`. The second hook refuses an edit by an agent to `src/` or `scripts/` in the main checkout.
 
-Five project skills go in `.claude/skills/`. The installer does not write a memory seed. Claude Code keeps project memory outside the repository, so the install prints where the seed goes.
+Five project skills go in `.claude/skills/`. The installer does not write a memory seed. Claude Code keeps project memory outside the repository, so the install prints where the seed goes. With the board layer there is no seed to place: bd's block in `CLAUDE.md` says to keep facts with `bd remember`, and the process section says that "update memory" means `bd remember`. The install note says so.
 
 ### The docledger layer
 

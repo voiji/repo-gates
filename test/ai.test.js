@@ -108,6 +108,23 @@ test('fresh host: settings.json gets the verify-owed hook, the five skills land,
 	assert.match(r.out, /Memory seed NOT written/);
 	assert.match(r.out, new RegExp(`~/\\.claude/projects/${git(dir, 'rev-parse', '--show-toplevel').replace(/[^A-Za-z0-9]/g, '-')}/memory/`));
 	assert.match(r.out, /payload\/memory\/MEMORY\.md/);
+	assert.match(r.out, /copy it there as MEMORY\.md only if no MEMORY\.md exists/);
+	assert.doesNotMatch(r.out, /not to be placed|bd remember/);
+});
+
+test('with the board layer, the plan, the note and the process section name one home for facts: bd remember', { skip: bdSkip() }, () => {
+	const dir = bdHost();
+	const dry = init(dir, ['--with-ai', '--with-board', '--dry-run']);
+	assert.equal(dry.status, 0, dry.out);
+	const r = init(dir, ['--with-ai', '--with-board']);
+	assert.equal(r.status, 0, r.out);
+	for (const out of [dry.out, r.out]) {
+		assert.match(out, /Memory seed NOT written, and not to be placed: with the board layer, facts go to `bd remember`/);
+		assert.doesNotMatch(out, /copy it there as MEMORY\.md/);
+	}
+	const doc = read(dir, 'CLAUDE.md');
+	assert.ok(doc.includes('   → update memory.\n   Here "update memory" means `bd remember`'), 'the board block follows "update memory"');
+	assert.equal(existsSync(join(r.home, '.claude')), false, 'nothing is written under ~/.claude');
 });
 
 test('the memory note names CLAUDE_CONFIG_DIR where it is set: a second config directory keeps its memory there', () => {
