@@ -283,6 +283,26 @@ test('row 11, --no-ai on a host with ai on disk: nothing removed, and the ai fil
 	assert.equal(read(dir, 'CLAUDE.md'), claude, 'a re-run with no flag refreshes it');
 });
 
+test('the process section has a blank line inside each marker, so a host formatter leaves it as written', () => {
+	const dir = host();
+	ok(dir, ['--with-ai']);
+	const claude = read(dir, 'CLAUDE.md');
+	// prettier and oxfmt put a blank line after an HTML comment line and before one: the section ships in that shape.
+	assert.match(claude, /<!-- repo-gates:process -->\n\n## /);
+	assert.match(claude, /[^\n]\n\n<!-- \/repo-gates:process -->\n/);
+	const again = ok(dir, ['--with-ai']);
+	assert.match(again.out, /CLAUDE\.md \(process section unchanged\)/);
+	assert.equal(read(dir, 'CLAUDE.md'), claude);
+});
+
+test('--with-docledger says that the install branch is a lane to docledger-step', () => {
+	const dir = host();
+	const r = ok(dir, ['--with-lanes', '--with-docledger']);
+	assert.match(r.out, /docledger-step: a branch that installs or updates repo-gates is a lane to this gate/);
+	const none = ok(host(), ['--with-lanes']);
+	assert.doesNotMatch(none.out, /is a lane to this gate/);
+});
+
 // -------------------------------------------- the rest of the behaviour ---
 
 test('--with-ai: the ai layer and its verify-owed hook, nothing else', () => {

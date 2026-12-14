@@ -31,8 +31,8 @@
  *     conflict), each incoming head, from its merge base with HEAD. See
  *     `scripts/lib/git-reachable.mjs` for how a merge in progress is detected.
  *   - Otherwise HEAD, from its merge base with the integration branch
- *     (LANE_MAIN, else the branch CI runs on). On that branch itself there is
- *     no lane to judge: SKIP.
+ *     (LANE_MAIN, else `@@CI_BRANCH@@`: the branch CI ran on at install). On
+ *     that branch itself there is no lane to judge: SKIP.
  *
  * WHAT IT ATTESTS. That someone recorded the docledger step for exactly this
  * code. NOT that a review ran: an agent can type the line by hand. It catches a

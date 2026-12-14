@@ -574,6 +574,12 @@ machine cannot run is `installed, unproven: <reason>`, never passing.
 
 ## Step 7 — Hand off
 
+With the docledger layer, the install branch is a lane to the `docledger-step` gate, which is red
+until the branch records the step. First do the last step of `LANES.md` on the branch: a fresh
+reader reviews the branch diff with docledger. Then write the lane report under `docs/lanes/` with
+its `docledger: reviewed <sha>` line and commit it. A finding goes into the report for the owner.
+Do not fix text inside the process markers, because the next run replaces it.
+
 ```sh
 <run> gates 2>&1 | tee "$(git rev-parse --git-dir)/repo-gates-gates.log"
 cat "$(git rev-parse --git-dir)/gates-ok"
