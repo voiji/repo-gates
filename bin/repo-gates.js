@@ -816,7 +816,9 @@ if (opts.ai) {
 		'pre-push': opts.lefthook && (!/^pre-push:/m.test(ownYml) || ownYml.includes('scripts/check-gates.sh')),
 	};
 	on['bd-hooks'] = on['pre-push'] && hooks.owner === 'bd' && hooks.action === 'bd-chain';
-	const section = `${MARKER[0]}\n${resolveSections(fill(read('docs/PROCESS.md')), on)}${MARKER[1]}\n`;
+	// A blank line inside each marker: prettier and oxfmt add one there, and without it every run on such a host
+	// rewrote a section that differed from this one in those two lines only.
+	const section = `${MARKER[0]}\n\n${resolveSections(fill(read('docs/PROCESS.md')), on).replace(/\n*$/, '\n')}\n${MARKER[1]}\n`;
 	const existing = existsSync(abs) ? readFileSync(abs, 'utf8') : null;
 	if (existing === null) {
 		put(docRel, section);
@@ -979,6 +981,11 @@ if (opts.docledger) {
 	copy('scripts/check-docledger-step.mjs');
 	copy('scripts/lib/git-env.mjs');
 	copy('scripts/lib/git-reachable.mjs');
+	notes.push(
+		'docledger-step: a branch that installs or updates repo-gates is a lane to this gate, so the\n' +
+			'    docledger-step row is red on it until a report under docs/lanes/ records the step. Before the\n' +
+			'    gate run of that branch, do the last step of LANES.md on it and commit the report.',
+	);
 	// The step reads the skill and runs the checker from the package, so any agent can do it, not only one with the plugin.
 	if (!d.deps.docledger) {
 		missing.push({
