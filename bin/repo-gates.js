@@ -1036,8 +1036,9 @@ if (opts.ai) {
 	// directory (a second account) keeps its memory there, and the seed placed under ~/.claude is never read.
 	const claudeHome = process.env.CLAUDE_CONFIG_DIR || '~/.claude';
 	// With the board layer, bd's block in CLAUDE.md says to keep facts with `bd remember` and to use no MEMORY.md file.
-	// A placed seed would be a second home for facts, so the note says why there is none.
-	if (opts.board) {
+	// A placed seed would be a second home for facts, so the note says why there is none. layers.doc.board, the same
+	// test the process section uses for its board part, so the note and the section never disagree.
+	if (layers.doc.board) {
 		notes.push(
 			'Memory seed NOT written, and not to be placed: with the board layer, facts go to `bd remember`\n' +
 				'    (bd\'s block in CLAUDE.md says so, and the process section\'s "update memory" means it). A\n' +

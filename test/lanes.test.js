@@ -145,11 +145,12 @@ test('prune --yes refuses to remove a merged lane with uncommitted changes', () 
 
 // Another tool can make a worktree at the same <parent>/<repo>-<lane> path, with a .lane-env of its own that names an
 // account and no port. The content below is the shape such a tool writes.
-const FOREIGN_ENV = '# Source before working in this lane:  . ./.lane-env\nexport LANE=foreign\nexport LANE_ACCOUNT=personal\n';
-function foreignLane(dir) {
-	const d = laneDirOf(dir, 'foreign');
-	git(dir, 'worktree', 'add', '-q', '-b', 'other/foreign', d);
-	writeFileSync(join(d, '.lane-env'), FOREIGN_ENV);
+const foreignEnv = (name) => `# Source before working in this lane:  . ./.lane-env\nexport LANE=${name}\nexport LANE_ACCOUNT=personal\n`;
+const FOREIGN_ENV = foreignEnv('foreign');
+function foreignLane(dir, name = 'foreign') {
+	const d = laneDirOf(dir, name);
+	git(dir, 'worktree', 'add', '-q', '-b', `other/${name}`, d);
+	writeFileSync(join(d, '.lane-env'), foreignEnv(name));
 	// That tool keeps its .lane-env out of `git status` the same way lane.sh does.
 	const exclude = resolve(d, git(d, 'rev-parse', '--git-path', 'info/exclude').trim());
 	mkdirSync(dirname(exclude), { recursive: true });
@@ -197,7 +198,11 @@ test("the port search treats another tool's lane as holding no port", () => {
 	lane(dir, 'new', 'probe');
 	const first = portOf(laneDirOf(dir, 'probe'));
 	lane(dir, 'rm', 'probe');
-	foreignLane(dir);
+	// 'other82' hashes to the same proposed port as 'probe'. A port search that guessed a port for a lane with no
+	// recorded one would see that port as taken and step 'probe' off it.
+	const proposed = (name) => Number(execFileSync('bash', ['-c', `printf '%s' ${name} | cksum | cut -d' ' -f1`], { encoding: 'utf8' })) % 60;
+	assert.equal(proposed('other82'), proposed('probe'), 'the two names collide, or the test proves nothing');
+	foreignLane(dir, 'other82');
 	lane(dir, 'new', 'probe');
 	assert.equal(portOf(laneDirOf(dir, 'probe')), first, 'the same port as without the foreign lane');
 	lane(dir, 'rm', 'probe');
