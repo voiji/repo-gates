@@ -147,6 +147,23 @@ test('the process section: no board text without the board layer, no lane text w
 	assert.doesNotMatch(withLanes, /<!-- \/?repo-gates:(?!process)[^>]*-->/);
 });
 
+test('every process section carries the review focuses, with or without the lanes layer', () => {
+	const focuses = [
+		"**The reviewer's brief names each focus that the diff triggers.**",
+		'   Security: a trust boundary or a sink',
+		'   Performance: hot paths',
+		'   Concurrency: threads, processes, async code',
+		'   UI: components, markup, styles',
+		'   A diff that triggers none of them gets a plain spec-and-quality review.',
+	];
+	for (const flags of [['--with-ai'], ['--with-ai', '--with-lanes']]) {
+		const dir = host();
+		assert.equal(init(dir, flags).status, 0);
+		const doc = read(dir, 'CLAUDE.md');
+		for (const line of focuses) assert.ok(doc.includes(line), `${flags.join(' ')}: ${line}`);
+	}
+});
+
 test('--no-ai writes no process section and no .claude; --no-ai --with-verify-owed keeps that one hook', () => {
 	const dir = host();
 	const r = init(dir, ['--no-ai']);

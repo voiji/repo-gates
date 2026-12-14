@@ -35,6 +35,12 @@ Run this loop for every substantive change; scale ceremony to the tier above.
 5. **Execute task by task**: a fresh implementer per task (the cheapest model that
    fits), then a per-task ADVERSARIAL review (spec and quality), then a fix loop until
    clean. Hand briefs, reports and diffs over as FILES, not pasted context.
+   **The reviewer's brief names each focus that the diff triggers.**
+   Security: a trust boundary or a sink (network, files, processes, parsing, secrets).
+   Performance: hot paths, loops over data of real size, caching, I/O, queries, startup.
+   Concurrency: threads, processes, async code, locks, queues, timeouts, shared state.
+   UI: components, markup, styles, client-side state, user-facing copy, terminal output.
+   A diff that triggers none of them gets a plain spec-and-quality review.
    **Stop patching after the second bad fix round.** When a fix round itself adds a
    new defect, and that happens a second time in the same review loop, do not write a
    third patch. Treat it as a design fork: re-plan that seam, record the fork with
