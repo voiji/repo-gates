@@ -369,6 +369,11 @@
 		"gate": false
 	},
 	{
+		"payload": "skills/ask-with-consequences/SKILL.md",
+		"layer": "ai",
+		"gate": false
+	},
+	{
 		"payload": "skills/earn-the-green/SKILL.md",
 		"layer": "ai",
 		"gate": false

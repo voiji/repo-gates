@@ -110,7 +110,7 @@ ai layer (--with-ai):
                           .claude/hooks/block-owed-verification.sh, and with the lanes
                           layer scripts/hooks/lane-first-guard.mjs
   .claude/skills/         earn-the-green, park-with-a-condition, one-fact-one-place,
-                          latent-affordances
+                          latent-affordances, ask-with-consequences
   memory seed             NOT written: Claude Code keeps project memory outside the repo;
                           the install prints where the seed goes
 
@@ -1028,7 +1028,7 @@ if (opts.ai && opts.laneParts) {
 }
 if (claude.edit) hostEdit(claude.edit);
 if (opts.ai) {
-	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances']) {
+	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences']) {
 		copy(`skills/${s}/SKILL.md`, `.claude/skills/${s}/SKILL.md`);
 	}
 	// Claude Code's config directory: CLAUDE_CONFIG_DIR where it is set, else ~/.claude. A host run under another config

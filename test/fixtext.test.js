@@ -215,13 +215,13 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	);
 
 	// The ai layer: its hooks merged into the .claude/settings.json `bd init`
-	// wrote (bd's SessionStart hook kept), the four skills, and a process
+	// wrote (bd's SessionStart hook kept), the five skills, and a process
 	// section carrying the board, lanes and e2e parts this host has.
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 	const commands = (event) => settings.hooks[event].flatMap((g) => g.hooks.map((h) => h.command));
 	assert.deepEqual(commands('SessionStart'), ['bd prime --hook-json']);
 	assert.deepEqual(commands('PreToolUse'), ['"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"', 'node "$CLAUDE_PROJECT_DIR/scripts/hooks/lane-first-guard.mjs"']);
-	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances']) {
+	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences']) {
 		assert.ok(existsSync(join(dir, '.claude/skills', s, 'SKILL.md')), s);
 	}
 	const doc = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');

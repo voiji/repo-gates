@@ -25,7 +25,8 @@ Run this loop for every substantive change; scale ceremony to the tier above.
 
 1. **Classify the tier** before touching anything.
 2. **Brainstorm** before creative work. Surface only GENUINE design forks, recommended
-   option first; never ask "shall I proceed?".
+   option first; never ask "shall I proceed?". Write each fork for the owner by
+   `/ask-with-consequences`.
 3. **Seam-scan before planning** — read the real seams, record surprises in the plan
    header, resolve load-bearing unknowns in code before task 1.
 4. **Plan** = exact files + interface blocks + test INTENT. Keep a durable progress
