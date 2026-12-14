@@ -23,6 +23,11 @@ degradation, durable spec artifact. The tiers trim ceremony, never evidence.
 
 Run this loop for every substantive change; scale ceremony to the tier above.
 
+An agent that was handed a brief does what the brief bounds, and no more. The loop
+(planning, review, the gate set, merging, pruning lanes) belongs to whoever
+dispatched that agent. The per-task adversarial review of step 5 is the role that an
+orchestrator can call an audit, and the agent that built the change never does it.
+
 1. **Classify the tier** before touching anything.
 2. **Brainstorm** before creative work. Surface only GENUINE design forks, recommended
    option first; never ask "shall I proceed?". Write each fork for the owner by

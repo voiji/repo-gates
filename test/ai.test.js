@@ -164,6 +164,24 @@ test('every process section carries the review focuses, with or without the lane
 	}
 });
 
+test('every process section says who runs the loop when the agent was handed a brief', () => {
+	const sentences = [
+		'An agent that was handed a brief does what the brief bounds, and no more.',
+		'(planning, review, the gate set, merging, pruning lanes) belongs to whoever\ndispatched that agent.',
+		'orchestrator can call an audit, and the agent that built the change never does it.',
+	];
+	for (const flags of [['--with-ai'], ['--with-ai', '--with-lanes']]) {
+		const dir = host();
+		assert.equal(init(dir, flags).status, 0);
+		const doc = read(dir, 'CLAUDE.md');
+		const loop = doc.indexOf('## Delivery loop');
+		for (const s of sentences) {
+			const at = doc.indexOf(s);
+			assert.ok(at > loop && at < doc.indexOf('1. **Classify the tier**'), `${flags.join(' ')}: before step 1 of the loop: ${s}`);
+		}
+	}
+});
+
 test('--no-ai writes no process section and no .claude; --no-ai --with-verify-owed keeps that one hook', () => {
 	const dir = host();
 	const r = init(dir, ['--no-ai']);
