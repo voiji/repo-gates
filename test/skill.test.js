@@ -166,7 +166,10 @@ const WRITTEN_OUTSIDE_THE_INSTALLER = {
 	'AGENTS.md': 'written by bd init (and read by the installer as the process-section doc)',
 	'docs/specs/': "the host's own spec folder, which tailor.md looks for before it adds a line to the process section",
 	'docs/plans/': 'the same, for plans',
-	'repo-gates-receipt.md': "the receipt the skill writes in the host's git directory (step 7); a re-run reads it (rerun.md)",
+	'src/responsive.css': 'the breakpoints recipe CSS file, written in the throwaway clone only (step 6, prove.md)',
+	'src/App.css': "the Vite template's own CSS file, named in prove.md as the file a lower-case app.css overwrites; the skill never writes it",
+	'tsconfig.node.json': "the Vite template's own tsconfig, named in tailor.md as a nodenext host; the skill never writes it",
+	'repo-gates-receipt.md':"the receipt the skill writes in the host's git directory (step 7); a re-run reads it (rerun.md)",
 };
 
 /** Tokens shaped like a path that name something else. */

@@ -28,6 +28,13 @@ npx repo-gates init
 
 `bunx repo-gates init` works too. `init` reads your lockfile and your dependencies, and builds the gate list from what it finds: your linter, your formatter, `tsc`, your tests. It installs no package. If a gate needs a package that you do not have, it prints the exact install command.
 
+On pnpm 11 and 12, adding lefthook fails with `ERR_PNPM_IGNORED_BUILDS`, and pnpm's message tells you to run `pnpm approve-builds`. Do not do that. Approving lefthook there writes `lefthook: true`, and lefthook's postinstall then writes a `lefthook.yml` stub and a hook into your repository. Instead, add these lines to `pnpm-workspace.yaml` and run `pnpm install` again:
+
+```yaml
+allowBuilds:
+  lefthook: false
+```
+
 You can run `init` again at any time. It never overwrites a file that you already have, unless you pass `--force`. It tells you about every file that it skips.
 
 To run the latest commit instead of the npm release:
@@ -98,7 +105,7 @@ To undo an install, revert the install commit and run `npx lefthook uninstall`.
 
 - The scripts need a POSIX shell. Windows is not a target.
 - The setup skill ran end to end on real bun hosts, and once each on npm and pnpm. It never ran on a yarn host.
-- On pnpm 11 and 12, the install of lefthook fails until `pnpm-workspace.yaml` sets `lefthook: false` under `allowBuilds:`. That entry skips the build script of lefthook. `init` prints the lines to add.
+- On pnpm 11 and 12, the install of lefthook fails until `pnpm-workspace.yaml` sets `lefthook: false` under `allowBuilds:` (see [Install](#install)). That entry skips the build script of lefthook. `init` prints the lines to add.
 - No test here runs the `gates.yml` workflow that `init` writes. Your first push is its first run.
 
 The [reference](docs/REFERENCE.md) has every file, flag and edge case, and the full list of known issues.

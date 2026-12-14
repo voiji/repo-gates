@@ -125,13 +125,27 @@ export default function globalSetup() {
 }
 ```
 
+The imports in both snippets have no file extension. A host whose tsconfig for the test
+files sets `module` to `nodenext` refuses that at `type-check` with TS2835 ("Relative
+import paths need explicit file extensions"). The Vite react-ts template is such a host:
+its `tsconfig.node.json` is `nodenext`, and two runs of this skill on it got TS2835 three
+times, once for each import. There, write the extension. Use `.ts`
+(`"../helpers/temp-dir.ts"`) where that tsconfig sets `allowImportingTsExtensions`, as the
+Vite template does. Otherwise use the extension that the TS2835 message names.
+
 From then on a bare `playwright test` is refused unless it holds the lease, so run
 the browser suite as `bash scripts/e2e-full.sh`, or one spec as
 `bash scripts/e2e-lease.sh with <holder> -- <exec> playwright test <spec>`. Both start
 the dev server through the config's `webServer`, on `E2E_PORT` when it is set.
 
 Commit each group as `tailor: <what>`. Then run `<run> gates` once. A red here
-belongs to step 4: fix it before seeding. A `biome-check` (or `prettier-check`,
+belongs to step 4: fix it before seeding. One red is the exception: a ratchet whose
+baseline is not seeded yet and that already finds something on the host. `breakpoints` is
+the common case. On a host whose CSS or code already has a width media query, it is red
+(`NEW BREAKPOINT  max-width: 1024px  (3 places)`) against the empty baseline that the
+install ships. Do not fix that here. The step 5 seed records those places, and the row
+is green after it. The run stops at its first red row, so the rows after `breakpoints`
+are measured only by a later run (step 7 runs one). A `biome-check` (or `prettier-check`,
 `oxfmt-check`) red on the host's OWN files that were never formatted (the walk of this
 skill hit two) is the same formatting: run the `biome:` (or `prettier:`, `oxfmt:`) note's
 command once more on those files, and commit them as `tailor: format host files`.

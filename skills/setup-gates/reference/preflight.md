@@ -44,7 +44,9 @@ clears it: `allowBuilds:` with `lefthook: false` in `pnpm-workspace.yaml` clears
 10.34.9, 11.29.0 and 12.12.0 and writes no `lefthook.yml` and no hook. `lefthook: true`,
 and `pnpm approve-builds --all` (which writes that), also clear it on all three, but
 lefthook's postinstall then writes a `lefthook.yml` stub and a hook into the host, which
-the installer does not want. An `onlyBuiltDependencies` key does not clear it on 11.29.0
+the installer does not want. pnpm's own `ERR_PNPM_IGNORED_BUILDS` message sends the owner
+to `pnpm approve-builds`, which is that wrong fix, so name the `allowBuilds` change to the
+owner yourself (the README's Install section says it too). An `onlyBuiltDependencies` key does not clear it on 11.29.0
 or 12.12.0, in `pnpm-workspace.yaml` or in package.json. The owner makes the change the
 note names, then you start over. When the install succeeded and there are still no
 hooks, the postinstall did not run here (an `ignore-scripts` setting, for one), which is
