@@ -98,7 +98,13 @@ never in the real checkout. Every other plant is committed with the hooks on, or
 staged (the anti-slop plant stays staged: the pre-commit would refuse to commit it; the
 prettier, oxfmt and oxlint plants stay staged too: the two formatter hooks rewrite a committed plant, and the rule is the same for all three rows).
 If they are not there, no commit is hooked: a recipe whose plant only the hooks refuse is
-`installed, unproven: the clone has no lefthook hooks`. Prove one gate at a time, by running
+`installed, unproven: the clone has no lefthook hooks`. Two hosts have no hooks in the
+clone by design: pnpm with `allowBuilds:` `lefthook: false` (the change the installer's
+note names), and npm with `ignore-scripts`. On both, the postinstall does not run. So the
+two hook refusals are not exercised there: the pre-commit refusing the anti-slop plant,
+and the pre-merge-commit refusing the review-undone merge. The gates themselves are still
+proven by their own runs. Write the two refusals under `owed:` in the receipt as not
+exercised: the clone has no lefthook hooks. Prove one gate at a time, by running
 that gate's own command, not the whole set, unless the recipe says otherwise. Between
 recipes, go back to the start:
 
@@ -215,7 +221,11 @@ Notes for the recipes that are not a plain gate run:
   - `scripts/check-breakpoints.mjs`: first make a tree with something to hold: commit
     a `src/<file>.css` with one `@media (min-width: 640px)`, run
     `node scripts/check-breakpoints.mjs --write --raise-baseline`, commit the baseline
-    and take that commit as this recipe's start (expect `ok`, 1 place held). Plant a
+    and take that commit as this recipe's start (expect `ok`, 1 place held). Give the
+    `.css` file a name that no tracked file has when case is ignored. The manifest's
+    `app.css` is the Vite template's `src/App.css` on a file system that ignores case
+    (the macOS default): writing it overwrites that file, and the recipe sees a false red.
+    `src/responsive.css` worked on such a host. Plant a
     tracked `src/<file>.js` with `matchMedia('(min-width: 640px)')`. Green: `git rm`
     the plant, so the held baseline is back, expecting `ok`. A bare reset to BASE
     reads `SKIP`.
