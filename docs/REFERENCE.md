@@ -424,6 +424,7 @@ After the seed, a scan that finds zero is BROKEN, because a scanner that stopped
 ### What `--with-lanes` installs
 
 - `scripts/lane.sh` makes a lane. It bases the lane on the invoking HEAD. `rm` stops whatever listens on the port of the lane, and `prune` removes lanes that are merged into `LANE_MAIN`.
+- Another tool can put its own worktree at the same `<parent>/<repo>-<lane>` path, with a `.lane-env` of its own. If the `.lane-env` of a lane has an `export E2E_PORT=` line, `lane.sh` counts the lane as its own. Every version of `lane.sh new` wrote that line. A worktree with no `.lane-env` also counts as its own, because a failed `new` can leave one. For any other worktree, `list` marks the row as not managed here, and `rm` and `prune` leave it and print why.
 - `scripts/git-guard.sh` refuses git discard forms in a lane shell.
 - `scripts/e2e-lease.sh` is a single-holder lease that uses `mkdir`.
 - `LANES.md` holds the board rules. With the board layer, it points to the rules of the bd board in `docs/PARKED.md`. Without the board layer, it holds an in-file board with a "Needs a human" table.
