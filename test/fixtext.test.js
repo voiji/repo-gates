@@ -115,6 +115,8 @@ const ALL_LAYER_GATES = [
 	'mirrors',
 	'test-clones',
 	'type-laundering',
+	// `npx vitest run --config tests/drift-referents.vitest.config.ts`: the shim's exit 0, not the guard.
+	'drift-referents',
 	'baseline-commits',
 	'temp-dirs',
 	'type-check',
@@ -169,7 +171,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 
 	const skips = spawnSync(process.execPath, ['scripts/check-ci-skips.mjs'], { cwd: dir, encoding: 'utf8', env });
 	assert.equal(skips.status, 0, `${skips.stdout}${skips.stderr}`);
-	assert.match(skips.stdout, /ci-skips: 17 gates checked, 2 CI skips declared, no browser gate unskipped/);
+	assert.match(skips.stdout, /ci-skips: 18 gates checked, 2 CI skips declared, no browser gate unskipped/);
 
 	const ci = spawnSync('bash', ['scripts/gates.sh', '--ci'], { cwd: dir, encoding: 'utf8', env });
 	const out = `${ci.stdout}${ci.stderr}`;
@@ -193,13 +195,14 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	// parked-items is `ok` here, not skip: the installer listed suppression files.
 	assert.deepEqual(
 		rows.filter(([, s]) => s === 'ok').map(([n]) => n),
-		['ci-skips', 'e2e-discovery', 'hook-receipts', 'parked-items', 'temp-dirs', 'type-check', 'test'],
+		['ci-skips', 'e2e-discovery', 'hook-receipts', 'parked-items', 'drift-referents', 'temp-dirs', 'type-check', 'test'],
 	);
 
 	// Which rows ran for real and which against the shim:
 	//  - NOT RUN under --ci: e2e-freshness and board-sync (the two CI skips).
-	//  - SHIM (`npx`, recorded below): type-check is the shim's exit 0, so no tsc
-	//    ran.
+	//  - SHIM (`npx`, recorded below): type-check and drift-referents are the
+	//    shim's exit 0, so no tsc and no vitest ran in the gate row. The drift
+	//    guard runs for real at the end of this test, by vitest directly.
 	//  - REAL: e2e-discovery (scripts/e2e-integrity.sh finds no Playwright config
 	//    in this host, so it passes without calling npx at all), ci-skips,
 	//    red-arms, hook-receipts, parked-items, review-undone, lane-pending, breakpoints, mirrors, test-clones, type-laundering (the
@@ -211,7 +214,7 @@ test('all layers on one host: every gate row is ok or skip, the two CI skips are
 	const calls = readFileSync(log, 'utf8').trim().split('\n').sort();
 	assert.deepEqual(
 		calls.filter((c) => !/^lefthook /.test(c)),
-		['tsc --noEmit'],
+		['tsc --noEmit', 'vitest run --config tests/drift-referents.vitest.config.ts'],
 	);
 
 	// The ai layer: its hooks merged into the .claude/settings.json `bd init`
