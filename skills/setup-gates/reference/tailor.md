@@ -26,8 +26,8 @@ and values taken from the repository:
 - Dev server: `<run> dev`, port <the E2E_DEFAULT_PORT of step 2, or "not stated">.
 - Review and lane reports: docs/reviews/ and docs/lanes/; the review-undone and
   lane-pending gates read them.
-- Memory: facts go to `bd remember` / `bd recall`; the Claude Code MEMORY.md is a
-  pointer index and holds none.
+- Memory: facts go to `bd remember` / `bd recall`. No Claude Code MEMORY.md is placed
+  for this repository.
 ```
 
 Leave out the memory line when there is no board layer. Name no directory the repository
@@ -53,6 +53,13 @@ it: no gate would read it.
 
 ## 3. The memory seed (ai layer only)
 
+With the board layer, do not place the seed, and skip the rest of this section. bd's
+block in `CLAUDE.md` says to use `bd remember` and not MEMORY.md files, and the
+process section says that "update memory" means `bd remember`. A placed seed would
+give the agent two instructions that disagree. The install note says the same:
+`Memory seed NOT written, and not to be placed`.
+
+Without the board layer:
 The install note names the directory: `Memory seed NOT written: … in
 <config>/projects/<slug>/memory/`. The `<config>` part is `CLAUDE_CONFIG_DIR` where it is set, else
 `~/.claude`. Derive the same path and compare it with the note. If they differ, use the note's path.
@@ -62,12 +69,7 @@ MEM="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$(git rev-parse --show-topleve
 test -e "$MEM/MEMORY.md" && echo "MEMORY.md exists: left as it is" || { mkdir -p "$MEM" && cp "$REPO_GATES_DIR/payload/memory/MEMORY.md" "$MEM/MEMORY.md" && echo placed; }
 ```
 
-The seed is a pointer index and nothing else. bd's block in `CLAUDE.md` says to use
-`bd remember` and not MEMORY.md files. With the board layer, bd wins: `bd remember` is
-the only store of facts, and MEMORY.md only points into the repository. So, with the
-board layer, replace the seed's `## Topic notes` section in the placed copy with one
-line: `Facts are kept with bd remember / bd recall (see CLAUDE.md), never in this
-directory.` Create no topic notes.
+The seed is a pointer index and nothing else.
 
 ## 4. The edits the installer would not make
 

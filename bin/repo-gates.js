@@ -110,9 +110,10 @@ ai layer (--with-ai):
                           .claude/hooks/block-owed-verification.sh, and with the lanes
                           layer scripts/hooks/lane-first-guard.mjs
   .claude/skills/         earn-the-green, park-with-a-condition, one-fact-one-place,
-                          latent-affordances
+                          latent-affordances, ask-with-consequences
   memory seed             NOT written: Claude Code keeps project memory outside the repo;
-                          the install prints where the seed goes
+                          the install prints where the seed goes. With the board layer,
+                          there is no seed: facts go to bd remember
 
 Options:
   --with-lanes        the lanes-e2e layer, whole
@@ -1028,19 +1029,29 @@ if (opts.ai && opts.laneParts) {
 }
 if (claude.edit) hostEdit(claude.edit);
 if (opts.ai) {
-	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances']) {
+	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences']) {
 		copy(`skills/${s}/SKILL.md`, `.claude/skills/${s}/SKILL.md`);
 	}
 	// Claude Code's config directory: CLAUDE_CONFIG_DIR where it is set, else ~/.claude. A host run under another config
 	// directory (a second account) keeps its memory there, and the seed placed under ~/.claude is never read.
 	const claudeHome = process.env.CLAUDE_CONFIG_DIR || '~/.claude';
-	notes.push(
-		"Memory seed NOT written: Claude Code keeps a project's memory outside the repository, in\n" +
-			`    ${claudeHome}/projects/${root.replace(/[^A-Za-z0-9]/g, '-')}/memory/ (the checkout's path with every\n` +
-			"    character that is not a letter or digit as '-'), and repo-gates writes only inside the repo.\n" +
-			`    The seed, a pointer index and nothing else, is ${join(PAYLOAD, 'memory/MEMORY.md')};\n` +
-			'    copy it there as MEMORY.md only if no MEMORY.md exists (the /setup-gates skill does).',
-	);
+	// With the board layer, bd's block in CLAUDE.md says to keep facts with `bd remember` and to use no MEMORY.md file.
+	// A placed seed would be a second home for facts, so the note says why there is none. layers.doc.board, the same
+	// test the process section uses for its board part, so the note and the section never disagree.
+	if (layers.doc.board) {
+		notes.push(
+			'Memory seed NOT written, and not to be placed: with the board layer, facts go to `bd remember`\n' +
+				'    (bd\'s block in CLAUDE.md says so, and the process section\'s "update memory" means it). A\n' +
+				'    MEMORY.md seed beside it would be a second home for the same facts.',
+		);
+	} else
+		notes.push(
+			"Memory seed NOT written: Claude Code keeps a project's memory outside the repository, in\n" +
+				`    ${claudeHome}/projects/${root.replace(/[^A-Za-z0-9]/g, '-')}/memory/ (the checkout's path with every\n` +
+				"    character that is not a letter or digit as '-'), and repo-gates writes only inside the repo.\n" +
+				`    The seed, a pointer index and nothing else, is ${join(PAYLOAD, 'memory/MEMORY.md')};\n` +
+				'    copy it there as MEMORY.md only if no MEMORY.md exists (the /setup-gates skill does).',
+		);
 }
 
 // --- the board layer: --with-board, or already on disk (lib/layers.js); bd and .beads are its prerequisite ---

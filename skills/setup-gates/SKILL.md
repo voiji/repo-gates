@@ -534,7 +534,8 @@ Follow [reference/tailor.md](reference/tailor.md). In short:
    project's own facts go in a `## This project` section AFTER the closing marker.
 2. `docs/reviews/.gitkeep` and `docs/lanes/.gitkeep`. `docs/PARKED.md` comes with
    the board layer and is not created without it.
-3. The memory seed: an index only, placed where the install note says.
+3. The memory seed: an index only, placed where the install note says. With the board
+   layer it is not placed: facts go to `bd remember`.
 4. Each edit the installer printed as a note because it would not make it itself.
 
 Commit as `tailor: <what>`. No other project's work record is copied, ever.

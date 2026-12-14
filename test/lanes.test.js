@@ -1,12 +1,12 @@
 // Lane tests that need their own file: the git guard inside a lane shell, the
-// dev-server hint per package manager, `lane.sh prune --yes`, and the e2e-lease
+// dev-server hint per package manager, `lane.sh prune --yes`, another tool's lane at the same path, and the e2e-lease
 // watchdog. The older lane tests (new, rm, port release) live in install.test.js.
 import './lib/home.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
@@ -141,6 +141,71 @@ test('prune --yes refuses to remove a merged lane with uncommitted changes', () 
 	assert.match(git(dir, 'branch', '--list', 'lane/dirty'), /lane\/dirty/);
 	execFileSync('bash', ['-c', `rm -rf ${JSON.stringify(d)}`]);
 	git(dir, 'worktree', 'prune');
+});
+
+// Another tool can make a worktree at the same <parent>/<repo>-<lane> path, with a .lane-env of its own that names an
+// account and no port. The content below is the shape such a tool writes.
+const foreignEnv = (name) => `# Source before working in this lane:  . ./.lane-env\nexport LANE=${name}\nexport LANE_ACCOUNT=personal\n`;
+const FOREIGN_ENV = foreignEnv('foreign');
+function foreignLane(dir, name = 'foreign') {
+	const d = laneDirOf(dir, name);
+	git(dir, 'worktree', 'add', '-q', '-b', `other/${name}`, d);
+	writeFileSync(join(d, '.lane-env'), foreignEnv(name));
+	// That tool keeps its .lane-env out of `git status` the same way lane.sh does.
+	const exclude = resolve(d, git(d, 'rev-parse', '--git-path', 'info/exclude').trim());
+	mkdirSync(dirname(exclude), { recursive: true });
+	appendFileSync(exclude, '.lane-env\n');
+	return d;
+}
+const laneRun = (cwd, ...args) => spawnSync('bash', ['scripts/lane.sh', ...args], { cwd, encoding: 'utf8', env: ENV });
+
+test("another tool's lane at the same path: list marks it, prune --yes and rm leave it, each saying why", () => {
+	const dir = laneFixture();
+	const d = foreignLane(dir);
+	commitIn(d, 'theirs.txt');
+	git(dir, 'merge', '--no-ff', '-q', '-m', 'merge theirs', 'other/foreign');
+
+	assert.match(lane(dir, 'list'), /^foreign\s+-\s+other\/foreign\s+.*\(not managed here: not made by scripts\/lane\.sh\)$/m);
+	const out = lane(dir, 'prune', '--yes');
+	assert.match(out, /keep\s+foreign\s+other\/foreign\s+not made by scripts\/lane\.sh \(no E2E_PORT line in its \.lane-env\): left to the tool that made it/);
+	assert.match(out, /removed 0 lane\(s\)/);
+	const rm = laneRun(dir, 'rm', 'foreign');
+	assert.equal(rm.status, 1, rm.stdout + rm.stderr);
+	assert.match(rm.stderr, /lane 'foreign' was not made by scripts\/lane\.sh .*\n {2}left alone\. Remove it with the tool that made it\./);
+	assert.ok(existsSync(join(d, '.lane-env')), 'the worktree is still there');
+	assert.equal(readFileSync(join(d, '.lane-env'), 'utf8'), FOREIGN_ENV);
+	assert.match(git(dir, 'branch', '--list', 'other/foreign'), /other\/foreign/);
+});
+
+const portOf = (laneDir) => /^export E2E_PORT=(\d+)$/m.exec(readFileSync(join(laneDir, '.lane-env'), 'utf8'))[1];
+
+test('a lane from the first lane.sh (no LANE_BASE, no git-guard line) is still ours and pruned as before', () => {
+	const dir = laneFixture();
+	lane(dir, 'new', 'old');
+	const d = laneDirOf(dir, 'old');
+	writeFileSync(join(d, '.lane-env'), `export LANE=old\nexport E2E_PORT=${portOf(d)}\nexport PS1="[old] \\$PS1"\n`);
+	commitIn(d, 'a.txt');
+	git(dir, 'merge', '--no-ff', '-q', '-m', 'merge old', 'lane/old');
+	assert.doesNotMatch(lane(dir, 'list'), /not managed here/);
+	const out = lane(dir, 'prune', '--yes');
+	assert.match(out, /removed lane 'old'/);
+	assert.match(out, /deleted branch lane\/old/);
+	assert.equal(existsSync(d), false);
+});
+
+test("the port search treats another tool's lane as holding no port", () => {
+	const dir = laneFixture();
+	lane(dir, 'new', 'probe');
+	const first = portOf(laneDirOf(dir, 'probe'));
+	lane(dir, 'rm', 'probe');
+	// 'other82' hashes to the same proposed port as 'probe'. A port search that guessed a port for a lane with no
+	// recorded one would see that port as taken and step 'probe' off it.
+	const proposed = (name) => Number(execFileSync('bash', ['-c', `printf '%s' ${name} | cksum | cut -d' ' -f1`], { encoding: 'utf8' })) % 60;
+	assert.equal(proposed('other82'), proposed('probe'), 'the two names collide, or the test proves nothing');
+	foreignLane(dir, 'other82');
+	lane(dir, 'new', 'probe');
+	assert.equal(portOf(laneDirOf(dir, 'probe')), first, 'the same port as without the foreign lane');
+	lane(dir, 'rm', 'probe');
 });
 
 test('prune exits 1 naming LANE_MAIN when that branch does not exist', () => {

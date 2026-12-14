@@ -23,9 +23,15 @@ degradation, durable spec artifact. The tiers trim ceremony, never evidence.
 
 Run this loop for every substantive change; scale ceremony to the tier above.
 
+An agent that was handed a brief does what the brief bounds, and no more. The loop
+(planning, review, the gate set, merging, pruning lanes) belongs to whoever
+dispatched that agent. The per-task adversarial review of step 5 is the role that an
+orchestrator can call an audit, and the agent that built the change never does it.
+
 1. **Classify the tier** before touching anything.
 2. **Brainstorm** before creative work. Surface only GENUINE design forks, recommended
-   option first; never ask "shall I proceed?".
+   option first; never ask "shall I proceed?". Write each fork for the owner by
+   `/ask-with-consequences`.
 3. **Seam-scan before planning** — read the real seams, record surprises in the plan
    header, resolve load-bearing unknowns in code before task 1.
 4. **Plan** = exact files + interface blocks + test INTENT. Keep a durable progress
@@ -34,6 +40,12 @@ Run this loop for every substantive change; scale ceremony to the tier above.
 5. **Execute task by task**: a fresh implementer per task (the cheapest model that
    fits), then a per-task ADVERSARIAL review (spec and quality), then a fix loop until
    clean. Hand briefs, reports and diffs over as FILES, not pasted context.
+   **The reviewer's brief names each focus that the diff triggers.**
+   Security: a trust boundary or a sink (network, files, processes, parsing, secrets).
+   Performance: hot paths, loops over data of real size, caching, I/O, queries, startup.
+   Concurrency: threads, processes, async code, locks, queues, timeouts, shared state.
+   UI: components, markup, styles, client-side state, user-facing copy, terminal output.
+   A diff that triggers none of them gets a plain spec-and-quality review.
    **Stop patching after the second bad fix round.** When a fix round itself adds a
    new defect, and that happens a second time in the same review loop, do not write a
    third patch. Treat it as a design fork: re-plan that seam, record the fork with
@@ -50,6 +62,10 @@ Run this loop for every substantive change; scale ceremony to the tier above.
    a dry run without `--yes`)
 <!-- /repo-gates:lanes -->
    → update memory.
+<!-- repo-gates:board -->
+   Here "update memory" means `bd remember`: bd holds the facts, and no MEMORY.md
+   file holds them.
+<!-- /repo-gates:board -->
 
 ## Values are ACCEPTANCE CRITERIA, not aspirations
 

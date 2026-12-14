@@ -106,7 +106,7 @@ A ratchet baseline is a file that records a count. A rise of the count fails the
 - `--with-drift`: `tests/drift-referents.test.ts`, `tests/drift-referents.vitest.config.ts`, `scripts/check-breakpoints.mjs`, `scripts/breakpoint-baseline.json`, `scripts/lib/ratchet.mjs`, `scripts/lib/repo-root.mjs` and `scripts/lib/git-env.mjs`. With `oxc-parser` 0.161.0, it also writes `scripts/check-mirrors.mjs`, `scripts/check-test-clones.mjs` and `scripts/check-type-laundering.mjs`. It then writes `scripts/test-clone-allowlist.json`, `scripts/type-laundering-allowlist.json` and `scripts/lib/ts-decls.mjs` too.
 - `--with-lanes`: `scripts/lane.sh`, `scripts/git-guard.sh`, `scripts/e2e-lease.sh` and `LANES.md`. With Playwright, it also writes `scripts/e2e-integrity.sh`, `scripts/e2e-full.sh`, `scripts/e2e-environment.mjs`, `scripts/app-identity.mjs`, `scripts/app-identity.d.mts`, `scripts/e2e-baseline.json` and `scripts/check-e2e-freshness.mjs`. It writes `scripts/check-red-arms.mjs`, `scripts/record-red-arm.mjs`, `scripts/red-arm-record.mjs` and `scripts/red-arm-allowlist.json`. It writes `scripts/lib/browser-reach.mjs`, `scripts/lib/spec-set.mjs`, `scripts/lib/ratchet.mjs` and `scripts/lib/git-env.mjs`. It writes `docs/oracles/README.md` and `tests/e2e/lease-check.ts`.
 - `--with-board`: `docs/board.jsonl`, `docs/PARKED.md`, `scripts/board-sync.mjs`, `scripts/board-baseline.json`, `scripts/check-parked-items.mjs`, `scripts/check-review-undone.mjs`, `scripts/review-undone-baseline.json` and `scripts/check-lane-pending.mjs`. It also writes `scripts/lib/board.mjs`, `scripts/lib/parked-evaluate.mjs`, `scripts/lib/parked-selfcheck.mjs`, `scripts/lib/md-fence.mjs`, `scripts/lib/ratchet.mjs`, `scripts/lib/git-env.mjs` and `scripts/lib/git-reachable.mjs`.
-- `--with-ai`: `.claude/skills/earn-the-green/SKILL.md`, `.claude/skills/park-with-a-condition/SKILL.md`, `.claude/skills/one-fact-one-place/SKILL.md`, `.claude/skills/latent-affordances/SKILL.md` and `.claude/hooks/block-owed-verification.sh`. With the lanes layer, it also writes `scripts/hooks/lane-first-guard.mjs`. The `--with-verify-owed` flag writes the hook alone.
+- `--with-ai`: `.claude/skills/earn-the-green/SKILL.md`, `.claude/skills/park-with-a-condition/SKILL.md`, `.claude/skills/one-fact-one-place/SKILL.md`, `.claude/skills/latent-affordances/SKILL.md`, `.claude/skills/ask-with-consequences/SKILL.md` and `.claude/hooks/block-owed-verification.sh`. With the lanes layer, it also writes `scripts/hooks/lane-first-guard.mjs`. The `--with-verify-owed` flag writes the hook alone.
 - `--with-docledger`: its section in `LANES.md`, `scripts/check-docledger-step.mjs`, `scripts/lib/git-env.mjs` and `scripts/lib/git-reachable.mjs`. It needs the lane parts.
 
 The manifest names some of these files differently:
@@ -353,7 +353,7 @@ The layer writes the process section in `CLAUDE.md` or `AGENTS.md`. The section 
 
 The layer merges PreToolUse hooks into `.claude/settings.json` (the rule above). A file that is not strict JSON gets a note that also stops the install, because the installer installs the hook scripts to register them. The hooks are the `VERIFY-OWED` hook and, with the lanes layer, `scripts/hooks/lane-first-guard.mjs`. The second hook refuses an edit by an agent to `src/` or `scripts/` in the main checkout.
 
-Four project skills go in `.claude/skills/`. The installer does not write a memory seed. Claude Code keeps project memory outside the repository, so the install prints where the seed goes.
+Five project skills go in `.claude/skills/`. The installer does not write a memory seed. Claude Code keeps project memory outside the repository, so the install prints where the seed goes. With the board layer there is no seed to place: bd's block in `CLAUDE.md` says to keep facts with `bd remember`, and the process section says that "update memory" means `bd remember`. The install note says so.
 
 ### The docledger layer
 
@@ -407,7 +407,7 @@ After the seed, a scan that finds zero is BROKEN, because a scanner that stopped
 ## Options
 
 - `--with-board`: the board layer (see "The board layer" above). Without `bd` on the PATH and a `.beads` directory, it exits 1 and writes nothing.
-- `--with-ai`: the ai layer (see "The ai layer" above). It adds the process section, the PreToolUse hooks and four project skills. The `VERIFY-OWED` hook comes with it.
+- `--with-ai`: the ai layer (see "The ai layer" above). It adds the process section, the PreToolUse hooks and five project skills. The `VERIFY-OWED` hook comes with it.
 - `--with-lanes`: the whole lanes-e2e layer (see "What `--with-lanes` installs" below).
 - `--with-drift`: the drift guard and four gates (see "What `--with-drift` installs" below).
 - `--with-docledger`: the "Last step of a lane: docledger" section in `LANES.md` and the `docledger-step` gate row (see "The docledger layer" above). It needs the lane parts of `--with-lanes`, and `--all` does not add it.
@@ -424,6 +424,7 @@ After the seed, a scan that finds zero is BROKEN, because a scanner that stopped
 ### What `--with-lanes` installs
 
 - `scripts/lane.sh` makes a lane. It bases the lane on the invoking HEAD. `rm` stops whatever listens on the port of the lane, and `prune` removes lanes that are merged into `LANE_MAIN`.
+- Another tool can put its own worktree at the same `<parent>/<repo>-<lane>` path, with a `.lane-env` of its own. If the `.lane-env` of a lane has an `export E2E_PORT=` line, `lane.sh` counts the lane as its own. Every version of `lane.sh new` wrote that line. A worktree with no `.lane-env` also counts as its own, because a failed `new` can leave one. For any other worktree, `list` marks the row as not managed here, and `rm` and `prune` leave it and print why.
 - `scripts/git-guard.sh` refuses git discard forms in a lane shell.
 - `scripts/e2e-lease.sh` is a single-holder lease that uses `mkdir`.
 - `LANES.md` holds the board rules. With the board layer, it points to the rules of the bd board in `docs/PARKED.md`. Without the board layer, it holds an in-file board with a "Needs a human" table.

@@ -26,6 +26,10 @@
 #                                       LANE_MAIN; --yes removes them (via `rm`)
 #                                       and deletes their branches
 #
+# Another tool can put its own worktree at the same <parent>/<repo>-<lane> path,
+# with a .lane-env of its own. Such a worktree is not this script's: `list`
+# marks it, and `rm` and `prune` leave it alone and say why. See `lane_owned`.
+#
 # Config: LANE_PORT_BASE (default 3200), LANE_EVIDENCE_DIR (default .evidence),
 #         (a port with a live listener is refused; needs lsof, else not checked),
 #         LANE_MAIN (the branch lanes merge into, default main),
@@ -105,6 +109,27 @@ port_for() {
 		return
 	fi
 	proposed_port "$1"
+}
+
+# IS THIS LANE OURS? Another tool can make a worktree at the same
+# <parent>/<repo>-<lane> path and write a .lane-env there too, with content of its
+# own. Removing such a worktree skips that tool's own teardown, so `rm` and
+# `prune` act only on a lane this script made, and `list` marks the others.
+#
+# The proof is in the .lane-env itself. `export LANE=<name>` is NOT proof: the
+# other tool writes that same line. The line every version of `new` has written,
+# from the first one on, is `export E2E_PORT=<port>`, so a lane made by an older
+# version of this script still counts as ours.
+#
+# A worktree with NO .lane-env counts as ours. `new` itself can leave one: it
+# exits before writing .lane-env when the node_modules clone fails halfway. `rm`
+# already handles that case without killing anything by a guessed port.
+#
+# Takes the lane's directory. Returns 0 when this script made the lane.
+lane_owned() {
+	local env="$1/.lane-env"
+	[ -f "$env" ] || return 0
+	grep -q '^export E2E_PORT=' "$env"
 }
 
 # The main checkout: the first entry of `git worktree list`. Not $ROOT, because
@@ -391,6 +416,10 @@ lane_rows() {
 			case "$(basename "$d")" in "$REPO"-*) ;; *) continue ;; esac
 			lane="$(basename "$d")"
 			lane="${lane#"$REPO"-}"
+			if ! lane_owned "$d"; then
+				row "${b:--}" - keep "not made by scripts/lane.sh (no E2E_PORT line in its .lane-env): left to the tool that made it"
+				continue
+			fi
 			if [ -n "$f" ]; then
 				row "${b:--}" - keep "$f"
 				continue
@@ -485,6 +514,10 @@ cmd_list() {
 		while IFS=$'\t' read -r d b; do
 			lane="$(basename "$d" | sed "s/^$REPO-//")"
 			[ "$d" = "$ROOT" ] && lane="(main)"
+			if [ "$lane" != "(main)" ] && ! lane_owned "$d"; then
+				printf '%-12s %-6s %-34s %s\n' "$lane" - "${b#refs/heads/}" "$d  (not managed here: not made by scripts/lane.sh)"
+				continue
+			fi
 			printf '%-12s %-6s %-34s %s\n' "$lane" \
 				"$([ "$lane" = "(main)" ] && echo "-" || port_for "$lane")" \
 				"${b#refs/heads/}" "$d"
@@ -497,6 +530,12 @@ cmd_rm() {
 		echo "no such lane: $dir" >&2
 		exit 1
 	}
+	# Another tool's worktree: its teardown is that tool's, so leave it whole.
+	if ! lane_owned "$dir"; then
+		echo "lane '$lane' was not made by scripts/lane.sh (no E2E_PORT line in $dir/.lane-env):" >&2
+		echo "  left alone. Remove it with the tool that made it." >&2
+		exit 1
+	fi
 	# Refuse rather than discard: a lane's uncommitted work is the expensive part.
 	if [ -n "$(git -C "$dir" status --porcelain)" ]; then
 		echo "lane '$lane' has uncommitted changes — commit or stash first:" >&2
