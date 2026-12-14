@@ -32,7 +32,7 @@ test('addGateRows: a missing row goes after its nearest earlier plan neighbour; 
 
 test('addGateRows: nothing missing returns the text unchanged; a row with a CI skip or the background mark is held, not added', () => {
 	const text = SH('NAMES=(a)', 'CMDS=(\n\t"run a"\n)');
-	assert.deepEqual(addGateRows(text, [row('a')]), { text, added: [], held: [] });
+	assert.deepEqual(addGateRows(text, [row('a')]), { text, added: [], held: [], runs: ['run a'] });
 	const r = addGateRows(text, [row('a'), { ...row('e2e'), ciSkip: 'no browser' }, { ...row('slow'), bg: true }]);
 	assert.equal(r.text, text);
 	assert.deepEqual(r.held, ['e2e', 'slow']);
@@ -43,7 +43,21 @@ test('addGateRows: a file it cannot read unambiguously is refused and left as it
 	const r = addGateRows(uneven, [row('a'), row('b'), row('c')]);
 	assert.equal(r.text, uneven);
 	assert.match(r.refused, /NAMES has 2 entries and CMDS has 1/);
+	assert.deepEqual(r.runs, [], 'a refused file runs nothing');
 	assert.match(addGateRows('echo nothing\n', [row('a')]).refused, /no one-line NAMES/);
+});
+
+test('addGateRows: a plan row whose command a host row already runs under another name is present, whatever the indentation', () => {
+	// Two-space indentation, as shfmt -i 2 or an editor writes it. The plant: `drift` names the plan's command.
+	const text = SH('NAMES=(a drift)', 'CMDS=(\n  "run a"\n  "run drift-referents"\n)');
+	const r = addGateRows(text, [row('a'), row('drift-referents')]);
+	assert.deepEqual(r.added, [], 'the command runs once');
+	assert.equal(r.text, text);
+	assert.deepEqual(r.runs, ['run a', 'run drift-referents']);
+	// Control: under another command it is missing, and `runs` includes it once added.
+	const other = addGateRows(text, [row('a'), row('drift-referents', 'run other')]);
+	assert.deepEqual(other.added, ['drift-referents']);
+	assert.ok(other.runs.includes('run other'));
 });
 
 test("missingLefthookJobs: a job in repo-gates' block and not in the host's block of the same hook, with its YAML", () => {

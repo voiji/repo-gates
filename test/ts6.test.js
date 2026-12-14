@@ -378,7 +378,7 @@ test('fix 3: the vitest row `leaves` names the temp-dirs parts, and a fresh dry 
 	const addedFiles = after.wrote.filter((f) => !before.wrote.includes(f)).sort();
 	const addedGates = after.gates.filter((g) => !before.gates.includes(g));
 	assert.deepEqual(addedFiles, ['scripts/check-temp-dirs.mjs', 'tests/helpers/temp-dir.ts'], 'the drift guard itself adds no file: its test is written with or without vitest');
-	assert.deepEqual(addedGates, ['temp-dirs']);
+	assert.deepEqual(addedGates, ['drift-referents', 'temp-dirs']);
 	const leafPaths = row.leaves.filter((l) => /^[\w./-]+\.\w+$/.test(l)).sort();
 	assert.deepEqual(leafPaths, addedFiles, 'every file the dry run adds is named by `leaves`, and `leaves` names no other file');
 	for (const g of addedGates)
@@ -388,7 +388,7 @@ test('fix 3: the vitest row `leaves` names the temp-dirs parts, and a fresh dry 
 		);
 });
 
-test('fix 3: where Playwright already brings the temp-dirs gate, the vitest row leaves out only the unit helper', () => {
+test('fix 3: where Playwright already brings the temp-dirs gate, the vitest row leaves out only the unit helper and the drift guard row', () => {
 	const dir = host({ vitest: false, typescript: '5.9.3', tsconfig: tsconfigOf(), devDependencies: { '@playwright/test': '1.63.0' } });
 	const row = plan(dir, ['--with-drift']).missingPackages.find((m) => m.id === 'vitest');
 	const before = dry(dir, ['--with-drift']);
@@ -396,10 +396,10 @@ test('fix 3: where Playwright already brings the temp-dirs gate, the vitest row 
 	const after = dry(dir, ['--with-drift']);
 	const addedFiles = after.wrote.filter((f) => !before.wrote.includes(f));
 	assert.deepEqual(addedFiles, ['tests/helpers/temp-dir.ts']);
-	assert.deepEqual(row.leaves, ['tests/helpers/temp-dir.ts']);
+	assert.deepEqual(row.leaves, ['tests/helpers/temp-dir.ts', 'the drift-referents gate']);
 	assert.deepEqual(
 		after.gates.filter((g) => !before.gates.includes(g)),
-		[],
+		['drift-referents'],
 	);
 });
 

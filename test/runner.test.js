@@ -60,7 +60,7 @@ test('B1: a bun host gets plain bunx in every derived command, never `bunx --bun
 	);
 	assert.doesNotMatch(out, /--bun/);
 	assert.match(read(dir, 'scripts/gates.sh'), /"bunx biome check"/);
-	assert.match(read(dir, 'lefthook.yml'), /run: bunx vitest run --config tests\/drift-referents\.vitest\.config\.ts --silent/);
+	assert.match(read(dir, 'scripts/gates.sh'), /"bunx vitest run --config tests\/drift-referents\.vitest\.config\.ts"/);
 });
 
 // ---------------------------------------------------------------- B3 ---------

@@ -292,8 +292,10 @@ lands with its fix: `bd create` / `bd close` / `bd update` as listed,
 `node scripts/board-sync.mjs --write`, `node scripts/check-parked-items.mjs` (raise
 with a written reason if the board grew), and rewrite each
 `-> dismissed: owed under …` disposition to `-> board: "<cell text>"` quoting the
-row just created. One commit carries the snapshot, the baseline and the rewritten
-dispositions. Do it after the `--no-ff` merge and BEFORE the gates run: a row the
+row just created. One commit carries the snapshot and the rewritten dispositions.
+If the board grew, the baseline raise is a second commit: every ratchet `--write`
+refuses a dirty tree, so commit the snapshot first, then raise on the clean tree, and
+commit the raise with its reason. Do it after the `--no-ff` merge and BEFORE the gates run: a row the
 lane's fix ripened is red until its close is applied, so the main branch's gates
 would fail on it too.
 

@@ -126,8 +126,9 @@ test('--all installs lanes, the drift guard and the verify-owed hook', () => {
 	readFileSync(join(dir, '.claude/hooks/block-owed-verification.sh'), 'utf8');
 	const settings = JSON.parse(readFileSync(join(dir, '.claude/settings.json'), 'utf8'));
 	assert.equal(settings.hooks.PreToolUse[0].hooks[0].command, '"$CLAUDE_PROJECT_DIR/.claude/hooks/block-owed-verification.sh"');
-	// vitest present -> the drift guard is wired into pre-commit
-	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /drift-referents/);
+	// vitest present -> the drift guard is a gate row, and not a pre-commit job
+	assert.match(readFileSync(join(dir, 'scripts/gates.sh'), 'utf8'), /^NAMES=\(.* drift-referents[ )]/m);
+	assert.doesNotMatch(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /drift-referents/);
 	// this fixture has vitest but NOT oxc-parser as a dependency: breakpoints
 	// needs no parser and lands in the gate set; the three gates that import
 	// `oxc-parser` must NOT, or they stop every push as BROKEN.

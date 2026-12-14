@@ -391,3 +391,82 @@ test('--dry-run writes no workflow and none of the new core files', () => {
 		assert.equal(existsSync(join(dir, f)), false, f);
 	}
 });
+
+// -------------------------------------------------------- the load wait ---
+// gates.sh waits for a low 1-minute load average before its first row. The tests
+// read the load from a file (GATES_TEST_LOAD_FILE), so the plant is a number in it.
+
+/** Run gates.sh with the load read from a file holding `load`; `then`, when given, is written to it after `after` seconds. */
+const loaded = (dir, load, env = {}, { then, after = 2, args = [], timeout = 30000 } = {}) => {
+	const file = join(dir, '.git', 'load');
+	writeFileSync(file, `${load}\n`);
+	const swap = then === undefined ? '' : `(sleep ${after}; echo ${then} > "$GATES_TEST_LOAD_FILE") & `;
+	const r = spawnSync(BASH, ['-c', `${swap}exec "${BASH}" ${GATES} "$@"`, 'gates', ...args], {
+		cwd: dir,
+		encoding: 'utf8',
+		timeout,
+		env: { ...process.env, GATES_TEST_LOAD_FILE: file, GATES_LOAD_POLL_SECONDS: '1', ...env },
+	});
+	return { status: r.status, out: `${r.stdout}${r.stderr}` };
+};
+
+test('load wait: above the threshold it says it waits, before any row runs, and starts once the load drops', () => {
+	const dir = installed();
+	const r = loaded(dir, '9.5', { GATES_MAX_LOAD: '5' }, { then: '0.5' });
+	assert.equal(r.status, 0, r.out);
+	assert.match(r.out, /WAITING: the 1-minute load average 9\.5 is not below 5; next reading in 1s/);
+	assert.ok(r.out.indexOf('WAITING') < r.out.indexOf('ci-skips'), `the wait comes before the first row:\n${r.out}`);
+	assert.match(r.out, /test\s+ok/);
+	// Control: the same tree below the threshold does not wait, so the line above is the load's.
+	const calm = loaded(dir, '0.5', { GATES_MAX_LOAD: '5' });
+	assert.equal(calm.status, 0, calm.out);
+	assert.doesNotMatch(calm.out, /WAITING/);
+});
+
+test('load wait: a load printed with a decimal comma (a de_DE or pl_PL locale) is read, not skipped', () => {
+	const dir = installed();
+	const r = loaded(dir, '9,5', { GATES_MAX_LOAD: '5', LC_ALL: 'de_DE.UTF-8' }, { then: '0,5' });
+	assert.equal(r.status, 0, r.out);
+	assert.match(r.out, /WAITING: the 1-minute load average 9\.5 is not below 5/);
+	assert.doesNotMatch(r.out, /could not read/);
+});
+
+test('load wait: the default threshold is 4 x the logical CPU count', () => {
+	const dir = installed();
+	const env = { ...process.env };
+	delete env.GATES_MAX_LOAD;
+	const file = join(dir, '.git', 'load');
+	writeFileSync(file, '100000\n');
+	const r = spawnSync(BASH, [GATES], { cwd: dir, encoding: 'utf8', timeout: 4000, env: { ...env, GATES_TEST_LOAD_FILE: file, GATES_LOAD_POLL_SECONDS: '1' } });
+	const cpus = Number(execFileSync('getconf', ['_NPROCESSORS_ONLN'], { encoding: 'utf8' }).trim());
+	assert.match(`${r.stdout}`, new RegExp(`load average 100000 is not below ${cpus * 4};`));
+	assert.doesNotMatch(`${r.stdout}`, /ci-skips/, 'no row runs while it waits');
+});
+
+test('load wait: --ci never waits, GATES_MAX_LOAD=off does not wait, an unreadable load is not waited for', () => {
+	const dir = installed();
+	const ci = loaded(dir, '99', { GATES_MAX_LOAD: '1' }, { args: ['--ci'], timeout: 20000 });
+	assert.equal(ci.status, 0, ci.out);
+	assert.doesNotMatch(ci.out, /WAITING|load average/);
+	const off = loaded(dir, '99', { GATES_MAX_LOAD: 'off' }, { timeout: 20000 });
+	assert.equal(off.status, 0, off.out);
+	assert.doesNotMatch(off.out, /WAITING|load average/);
+	const unread = loaded(dir, 'n/a', { GATES_MAX_LOAD: '1' }, { timeout: 20000 });
+	assert.equal(unread.status, 0, unread.out);
+	assert.match(unread.out, /could not read the load average \('n\/a'\), so not waiting for it/);
+});
+
+test('load wait: a GATES_MAX_LOAD or poll that is not a number stops the run before any row', () => {
+	const dir = installed();
+	const bad = loaded(dir, '0.5', { GATES_MAX_LOAD: 'high' });
+	assert.equal(bad.status, 2, bad.out);
+	assert.match(bad.out, /GATES_MAX_LOAD must be a number above 0 or 'off', not 'high'/);
+	assert.doesNotMatch(bad.out, /ci-skips/);
+	// 0 is a number, and no load is below it: refused, not a run that never starts.
+	const zero = loaded(dir, '0.5', { GATES_MAX_LOAD: '0.0' }, { timeout: 10000 });
+	assert.equal(zero.status, 2, zero.out);
+	assert.match(zero.out, /GATES_MAX_LOAD must be a number above 0 or 'off', not '0\.0'/);
+	const poll = loaded(dir, '0.5', { GATES_MAX_LOAD: '5', GATES_LOAD_POLL_SECONDS: '0' });
+	assert.equal(poll.status, 2, poll.out);
+	assert.match(poll.out, /GATES_LOAD_POLL_SECONDS must be a whole number of seconds from 1, not '0'/);
+});

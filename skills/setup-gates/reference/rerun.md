@@ -6,18 +6,21 @@ overwrite)`, the process section as unchanged, each host file under `host files:
 `present` and bd's chain files as unchanged, and it has no `wrote:` list. Then
 there is nothing to install: skip steps 3 to 5 and re-run 6 and 7. The installer
 REPLAYS its notes on a second run, in full. Read them as information, not tasks: act
-on none of them, except the five below. In particular `lefthook.yml already defines …` means the block is
+on none of them, except the six below. In particular `lefthook.yml already defines …` means the block is
 there and untouched (do not merge anything), and the temp-dirs, globalSetup, port,
 lease and biome notes describe what step 4 and step 3 already did the first time.
 
 A tool added since the last run (oxlint, oxfmt, a test runner) gives the plan a new gate row.
 The installer adds each such row to the existing `scripts/gates.sh` itself, and the `wrote:` list shows
-`scripts/gates.sh (+ <names>)`. Then the dry run is not empty: do steps 3 to 7 for those rows. These five
+`scripts/gates.sh (+ <names>)`. Then the dry run is not empty: do steps 3 to 7 for those rows. These six
 notes are tasks. For each one, show the owner the printed text, and on their yes, apply it as printed:
 
 - `lefthook.yml lacks these jobs …`: add each printed job under that hook block's `commands:`.
 - `scripts/gates.sh lacks …, and this run did NOT add …`: add the row and its CI skip or background entry.
 - `scripts/gates.sh exists, and this run did NOT add its missing rows …`: add the rows that `init --plan-json` lists in `gates`.
+- `lefthook.yml still runs the drift guard as a pre-commit job …`: a row of `scripts/gates.sh` runs it now. Delete the
+  job as the note says, commit it on its own, or record the owner's no. The variant `lefthook.yml runs the drift guard as a
+  pre-commit job …, and scripts/gates.sh has no row that runs it` asks the reverse: add the printed row, and keep the job.
 - `<config> already exists and does not load the anti-slop plugin`: the keys were never merged, so `slop-check`
   and the `slop` job are still withheld. Do the tailor row for this note (tailor.md), or record the owner's no.
 - `These installed files are older than this repo-gates payload …` or `… differ from this repo-gates payload, and
