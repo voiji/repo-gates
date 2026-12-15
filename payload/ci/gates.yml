@@ -9,10 +9,8 @@ name: Gates
 # and nothing anywhere said so. Two lists describing one thing, with no
 # mechanical link. The fix is that there is one thing to run.
 #
-# `--ci` means: no stamp (it would name a commit in a throwaway runner's git
-# dir), and skip the gates scripts/gates.sh names in CI_SKIP_NAMES, each with a
-# stated reason printed as a visible `skip (ci)` row. A gate added to gates.sh
-# runs here the moment it lands; one that cannot has to say so out loud, in a
+# What `--ci` changes, and why, is in the header of scripts/gates.sh. A gate
+# added to gates.sh runs here the moment it lands; one that cannot has to say so out loud, in a
 # list gates.sh asserts against its own.
 #
 # No browser is installed here. A gate that launches one belongs in

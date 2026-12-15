@@ -44,8 +44,8 @@
 # that cannot run in CI must be visible as a skipped row in the output; the
 # thing this replaces was seven gates that were invisible in it. The flag also
 # skips the stamp (the stamp names a commit in a THROWAWAY runner's git dir, so
-# writing one is meaningless there), the wait for a low load average and the
-# warning about a missing bd, and it runs every row in series.
+# writing one is meaningless there). Every other change it makes to how the
+# run behaves is a test of CI_MODE in the code below.
 set -uo pipefail
 # REPOSITORY DISCOVERY FROM CWD, BEFORE THE FIRST git COMMAND. A GIT_DIR in the
 # environment makes `git rev-parse --git-dir` below name ANOTHER repository,
