@@ -9,9 +9,8 @@ name: Gates
 # and nothing anywhere said so. Two lists describing one thing, with no
 # mechanical link. The fix is that there is one thing to run.
 #
-# What `--ci` changes, and why, is in the header of scripts/gates.sh. A gate it
-# skips prints as a visible `skip (ci)` row with its reason. A gate added to gates.sh
-# runs here the moment it lands; one that cannot has to say so out loud, in a
+# What `--ci` changes, and why, is in the header of scripts/gates.sh. A gate
+# added to gates.sh runs here the moment it lands; one that cannot has to say so out loud, in a
 # list gates.sh asserts against its own.
 #
 # No browser is installed here. A gate that launches one belongs in
