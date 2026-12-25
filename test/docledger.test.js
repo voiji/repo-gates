@@ -115,7 +115,7 @@ test('--with-lanes --with-docledger: the section is in LANES.md once, after the 
 	assert.match(text, /not that the review ran or what it found\.\n\n## Lanes/);
 	// The process section points at it, and holds no copy of the steps.
 	const doc = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
-	assert.match(doc, /^5\. \*\*Run the last step of a lane\*\*, "Last step of a lane: docledger" in `LANES\.md`\.$/m);
+	assert.match(doc, /^- \*\*Run the last step of a lane\*\*, "Last step of a lane: docledger" in `LANES\.md`\.$/m);
 	assert.doesNotMatch(doc, /SKILL\.md/);
 	const json = planOf(dir, '--with-docledger');
 	assert.equal(json.layers.docledger.on, true);

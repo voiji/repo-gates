@@ -1,4 +1,4 @@
-// The ai layer: the process section, .claude/settings.json hooks, the five
+// The ai layer: the process section, .claude/settings.json hooks, the six
 // project skills and the memory-seed note, in scratch hosts.
 //
 // The bd host is a real `bd init` (its own .claude/settings.json and CLAUDE.md
@@ -22,7 +22,7 @@ import { claudeHooks, mergeSettings } from '../lib/settings.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CLI = join(ROOT, 'bin', 'repo-gates.js');
-const SKILLS = ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences'];
+const SKILLS = ['delivery-loop', 'earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences'];
 const UPSTREAM_TERMS = /\bpdf\b|libpdf|edit-text|glyph|superpowers|save==live|selective-strip|objectsInRect|same-line\.ts/i;
 
 const cleanEnv = (extra = {}) => {
@@ -90,7 +90,7 @@ function runHook(command, { project, cwd, payload }) {
 
 // ------------------------------------------------------------ fresh host ---
 
-test('fresh host: settings.json gets the verify-owed hook, the five skills land, no memory is written, the guard waits for lanes', () => {
+test('fresh host: settings.json gets the verify-owed hook, the six skills land, no memory is written, the guard waits for lanes', () => {
 	const dir = host();
 	const r = init(dir, ['--with-ai']);
 	assert.equal(r.status, 0, r.out);
@@ -123,7 +123,7 @@ test('with the board layer, the plan, the note and the process section name one 
 		assert.doesNotMatch(out, /copy it there as MEMORY\.md/);
 	}
 	const doc = read(dir, 'CLAUDE.md');
-	assert.ok(doc.includes('   → update memory.\n   Here "update memory" means `bd remember`'), 'the board block follows "update memory"');
+	assert.ok(doc.includes('- Facts worth keeping go to `bd remember`, and no MEMORY.md file holds them.'), 'the board part names it');
 	assert.equal(existsSync(join(r.home, '.claude')), false, 'nothing is written under ~/.claude');
 });
 
@@ -147,12 +147,10 @@ test('the process section: no board text without the board layer, no lane text w
 	assert.doesNotMatch(doc, /e2e-freshness|e2e-full/);
 	assert.doesNotMatch(doc, /<!-- \/?repo-gates:(?!process)[^>]*-->/);
 	assert.doesNotMatch(doc, UPSTREAM_TERMS);
-	assert.match(doc, /## Delivery loop/);
-	assert.match(doc, /## Principles/);
+	assert.match(doc, /## How work runs here/);
+	assert.match(doc, /## Acceptance criteria/);
 	assert.match(doc, /block-owed-verification\.sh` refuses/);
-	// The two process rules of 2026-12-13: the review-loop fork, and a red twice at low load.
-	assert.match(doc, /\*\*Stop patching after the second bad fix round\.\*\*/);
-	assert.match(doc, /\*\*A row that\s+goes red twice at low load gets a diagnosis, not a retry\.\*\*/);
+	assert.match(doc, /\*\*A row that goes red twice at low load gets a\s+diagnosis, not a retry\*\*/);
 
 	const lanes = host();
 	assert.equal(init(lanes, ['--with-ai', '--with-lanes']).status, 0);
@@ -164,38 +162,32 @@ test('the process section: no board text without the board layer, no lane text w
 	assert.doesNotMatch(withLanes, /<!-- \/?repo-gates:(?!process)[^>]*-->/);
 });
 
-test('every process section carries the review focuses, with or without the lanes layer', () => {
-	const focuses = [
-		"**The reviewer's brief names each focus that the diff triggers.**",
-		'   Security: a trust boundary or a sink',
-		'   Performance: hot paths',
-		'   Concurrency: threads, processes, async code',
-		'   UI: components, markup, styles',
-		'   A diff that triggers none of them gets a plain spec-and-quality review.',
-	];
-	for (const flags of [['--with-ai'], ['--with-ai', '--with-lanes']]) {
-		const dir = host();
-		assert.equal(init(dir, flags).status, 0);
-		const doc = read(dir, 'CLAUDE.md');
-		for (const line of focuses) assert.ok(doc.includes(line), `${flags.join(' ')}: ${line}`);
+test('the delivery loop is a skill, not always-loaded text: the section points at it, and the section stays short', () => {
+	const skill = readFileSync(join(ROOT, 'payload/skills/delivery-loop/SKILL.md'), 'utf8');
+	for (const line of [
+		'- Security: a trust boundary or a sink',
+		'- Performance: hot paths',
+		'- Concurrency: threads, processes, async code',
+		'- UI: components, markup, styles',
+		'**Review every fix.**',
+		'**Stop patching after the second bad fix round.**',
+	]) {
+		assert.ok(skill.includes(line), line);
 	}
-});
-
-test('every process section says who runs the loop when the agent was handed a brief', () => {
-	const sentences = [
-		'An agent that was handed a brief does what the brief bounds, and no more.',
-		'(planning, review, the gate set, merging, pruning lanes) belongs to whoever\ndispatched that agent.',
-		'orchestrator can call an audit, and the agent that built the change never does it.',
-	];
-	for (const flags of [['--with-ai'], ['--with-ai', '--with-lanes']]) {
+	// It is copied byte for byte into every ai install, so it can name no file that only another layer installs.
+	assert.doesNotMatch(skill, /@@|<!-- repo-gates|lane\.sh|LANES\.md|PARKED|\bbd\b/);
+	for (const [flags, max] of [
+		[['--with-ai'], 90],
+		[['--with-ai', '--with-lanes'], 110],
+	]) {
 		const dir = host();
 		assert.equal(init(dir, flags).status, 0);
 		const doc = read(dir, 'CLAUDE.md');
-		const loop = doc.indexOf('## Delivery loop');
-		for (const s of sentences) {
-			const at = doc.indexOf(s);
-			assert.ok(at > loop && at < doc.indexOf('1. **Classify the tier**'), `${flags.join(' ')}: before step 1 of the loop: ${s}`);
-		}
+		assert.match(doc, /follow `\/delivery-loop`/);
+		assert.match(doc, /An agent that was handed a brief does what the brief bounds, and no more\./);
+		assert.doesNotMatch(doc, /Seam-scan|Stop patching|Security: a trust boundary/i, `${flags.join(' ')}: a second copy of the loop`);
+		const lines = doc.split('\n').length - 1;
+		assert.ok(lines <= max, `${flags.join(' ')}: ${lines} lines, at most ${max}: Claude Code loads this file into every session`);
 	}
 });
 
@@ -221,7 +213,7 @@ test('a plain install, without --with-ai, writes no project skill', () => {
 	for (const s of SKILLS) assert.equal(existsSync(join(dir, '.claude/skills', s)), false, s);
 });
 
-test('the manifest, the installer, the docs and the memory seed name the same five skills', () => {
+test('the manifest, the installer, the docs and the memory seed name the same six skills', () => {
 	const fromManifest = loadManifest()
 		.filter((r) => r.layer === 'ai' && r.payload.startsWith('skills/'))
 		.map((r) => r.payload.split('/')[1]);
@@ -239,9 +231,9 @@ test('the manifest, the installer, the docs and the memory seed name the same fi
 		assert.ok(withAi.includes(`\`.claude/skills/${s}/SKILL.md\``), `REFERENCE.md's --with-ai list names ${s}`);
 		assert.ok(seed.includes(`/${s} `), `the memory seed names /${s}`);
 	}
-	assert.ok(reference.includes('\nFive project skills go in `.claude/skills/`.'), "REFERENCE.md's ai-layer section says five");
-	assert.ok(reference.includes('the PreToolUse hooks and five project skills'), "REFERENCE.md's --with-ai option says five");
-	assert.ok(readFileSync(join(ROOT, 'README.md'), 'utf8').includes('five Claude Code skills'), 'the README layers table says five');
+	assert.ok(reference.includes('\nSix project skills go in `.claude/skills/`.'), "REFERENCE.md's ai-layer section says six");
+	assert.ok(reference.includes('the PreToolUse hooks and six project skills'), "REFERENCE.md's --with-ai option says six");
+	assert.ok(readFileSync(join(ROOT, 'README.md'), 'utf8').includes('six Claude Code skills'), 'the README layers table says six');
 });
 
 test('a second init is a no-op on every ai-layer file', () => {
@@ -472,8 +464,8 @@ test('block-owed-verification judges the command that runs, not the text: git op
 		'git status',
 		'git commit -m "docs: explain git push"',
 		"git commit -m 'then git merge; git push'",
-		'git commit -m "$(cat <<\'EOF\'\ndocs: say it\'s time\n\ngit push (then) git merge topic\nEOF\n)"',
-		"git commit -F - <<-MSG\n\tgit push\n\tMSG\n",
+		"git commit -m \"$(cat <<'EOF'\ndocs: say it's time\n\ngit push (then) git merge topic\nEOF\n)\"",
+		'git commit -F - <<-MSG\n\tgit push\n\tMSG\n',
 		'git log --grep push',
 		'git stash push',
 		'git merge-base main topic',
