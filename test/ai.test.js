@@ -441,6 +441,52 @@ test('block-owed-verification, run as registered: the installed CLAUDE.md does n
 	assert.equal(noProject.status, 2, noProject.stderr);
 });
 
+test('block-owed-verification judges the command that runs, not the text: git options do not hide a push, a mention does not make one', () => {
+	const dir = host();
+	assert.equal(init(dir, ['--with-ai']).status, 0);
+	writeFileSync(join(dir, 'owed.md'), '**VERIFY-OWED: the export, in a real browser\n');
+	commitAll(dir, 'owe a verification');
+	const blocked = [
+		'git push',
+		'git  push origin main',
+		'git -C . push',
+		'git -C "a b" -c x.y=z --no-pager push',
+		'git --git-dir=.git merge topic',
+		'/usr/bin/git push',
+		'git merge --no-ff topic',
+		'git merge --abort && git push',
+		'git add -A && git commit -m "x" && git push 2>&1 | tail -3',
+		'git \\\n  push',
+		'GIT_TRACE=1 git push',
+		'sudo -n timeout 60 git push',
+		'if true; then git push; fi',
+		'(cd sub; git push)',
+		'bash -lc "cd sub && git push"',
+		"eval 'git push'",
+		'echo "$(git push)"',
+		'echo `git push`',
+		"cat <<'EOF' > notes\ntext\nEOF\ngit push",
+		'>log git push',
+	];
+	const allowed = [
+		'git status',
+		'git commit -m "docs: explain git push"',
+		"git commit -m 'then git merge; git push'",
+		'git commit -m "$(cat <<\'EOF\'\ndocs: say it\'s time\n\ngit push (then) git merge topic\nEOF\n)"',
+		"git commit -F - <<-MSG\n\tgit push\n\tMSG\n",
+		'git log --grep push',
+		'git stash push',
+		'git merge-base main topic',
+		'git merge --abort',
+		'git -C . merge --quit',
+		'grep -rn "git push" docs',
+		'ls # git push',
+	];
+	const code = (command) => runHook(OWED, { project: dir, cwd: dir, payload: { tool_name: 'Bash', tool_input: { command } } }).code;
+	for (const c of blocked) assert.equal(code(c), 2, `must block: ${c}`);
+	for (const c of allowed) assert.equal(code(c), 0, `must allow: ${c}`);
+});
+
 // ------------------------------------------------------- resolveSections ---
 
 test('resolveSections: a block inside another of a different name is resolved too', () => {
