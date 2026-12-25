@@ -42,7 +42,7 @@ test('init lands the tier-1 files and a derived gate set', () => {
 	assert.match(readFileSync(join(dir, 'scripts/check-gates.sh'), 'utf8'), /npm run gates/);
 	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /^pre-merge-commit:/m);
 	assert.match(readFileSync(join(dir, 'lefthook.yml'), 'utf8'), /check-gates\.sh/);
-	assert.match(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), /tracer vs arc/);
+	assert.match(readFileSync(join(dir, 'CLAUDE.md'), 'utf8'), /## How work runs here/);
 	assert.equal(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts.gates, 'bash scripts/gates.sh');
 });
 
@@ -92,7 +92,7 @@ test('re-running is idempotent and does not stack a second process section', () 
 	assert.match(out, /skipped:/);
 	const second = readFileSync(join(dir, 'CLAUDE.md'), 'utf8');
 	assert.equal(second, first, 'the marker-delimited section is replaced, not appended');
-	assert.equal(second.match(/tracer vs arc/g).length, 1);
+	assert.equal(second.match(/## How work runs here/g).length, 1);
 });
 
 test('an existing lefthook.yml keeps its own hooks and only gains missing ones', () => {

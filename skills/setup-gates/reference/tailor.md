@@ -35,8 +35,7 @@ does not have: this template lists none for specs or plans (`ls docs` first; if
 `docs/specs/` and `docs/plans/` already exist, add the line
 `- Specs and plans: docs/specs/ and docs/plans/, beside the code they describe.`). The
 tailor step creates no directory for it. Leave out the dev-server line
-when there is no Playwright. The process section's "update memory" then means that
-MEMORY.md index.
+when there is no Playwright.
 
 ## 2. Report directories
 
@@ -55,7 +54,7 @@ it: no gate would read it.
 
 With the board layer, do not place the seed, and skip the rest of this section. bd's
 block in `CLAUDE.md` says to use `bd remember` and not MEMORY.md files, and the
-process section says that "update memory" means `bd remember`. A placed seed would
+process section says the same. A placed seed would
 give the agent two instructions that disagree. The install note says the same:
 `Memory seed NOT written, and not to be placed`.
 

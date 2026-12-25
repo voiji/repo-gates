@@ -104,13 +104,13 @@ and nothing is written; bd init is yours):
   docs/reviews/ and docs/lanes/ (review-undone also runs at pre-merge-commit)
 
 ai layer (--with-ai):
-  CLAUDE.md               the process section (tiers, delivery loop, values, merge-locally,
+  CLAUDE.md               the process section (scale, acceptance criteria, gate set, merge-locally,
                           and the board and lanes parts only when those are installed)
   .claude/settings.json   PreToolUse hooks merged into what is there, never overwritten:
                           .claude/hooks/block-owed-verification.sh, and with the lanes
                           layer scripts/hooks/lane-first-guard.mjs
-  .claude/skills/         earn-the-green, park-with-a-condition, one-fact-one-place,
-                          latent-affordances, ask-with-consequences
+  .claude/skills/         delivery-loop, earn-the-green, park-with-a-condition,
+                          one-fact-one-place, latent-affordances, ask-with-consequences
   memory seed             NOT written: Claude Code keeps project memory outside the repo;
                           the install prints where the seed goes. With the board layer,
                           there is no seed: facts go to bd remember
@@ -1036,7 +1036,7 @@ if (opts.ai && opts.laneParts) {
 }
 if (claude.edit) hostEdit(claude.edit);
 if (opts.ai) {
-	for (const s of ['earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences']) {
+	for (const s of ['delivery-loop', 'earn-the-green', 'park-with-a-condition', 'one-fact-one-place', 'latent-affordances', 'ask-with-consequences']) {
 		copy(`skills/${s}/SKILL.md`, `.claude/skills/${s}/SKILL.md`);
 	}
 	// Claude Code's config directory: CLAUDE_CONFIG_DIR where it is set, else ~/.claude. A host run under another config
@@ -1048,7 +1048,7 @@ if (opts.ai) {
 	if (layers.doc.board) {
 		notes.push(
 			'Memory seed NOT written, and not to be placed: with the board layer, facts go to `bd remember`\n' +
-				'    (bd\'s block in CLAUDE.md says so, and the process section\'s "update memory" means it). A\n' +
+				"    (bd's block in CLAUDE.md says so, and so does the process section). A\n" +
 				'    MEMORY.md seed beside it would be a second home for the same facts.',
 		);
 	} else
